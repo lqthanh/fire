@@ -13,10 +13,6 @@ include:
   - path: infra/pgadmin/compose.yml
     env_file: infra/pgadmin/.env
 
-  # --- Applications (uncomment when the module is ready) ---
-  # - path: apps/firewall-manager/compose.yml
-  #   env_file: apps/firewall-manager/.env
-
 # Shared network for all modules (fixed name: fire-net)
 networks:
   default:

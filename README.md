@@ -13,13 +13,11 @@ fire/
 │   ├── .env.example
 │   └── keycloak/
 │       └── import/           #   realm *.json, imported on startup
-├── infra/                    # Shared infrastructure tools
-│   └── pgadmin/
-│       ├── compose.yml
-│       ├── .env.example
-│       └── servers.json      #   databases listed in pgAdmin
-└── apps/                     # Business applications
-    └── firewall-manager/     #   Node.js + Postgres (not implemented yet)
+└── infra/                    # Shared infrastructure tools
+    └── pgadmin/
+        ├── compose.yml
+        ├── .env.example
+        └── servers.json      #   databases listed in pgAdmin
 ```
 
 ## Conventions
@@ -27,22 +25,20 @@ fire/
 | Item | Convention | Example |
 |---|---|---|
 | Language | **English only** for everything in the repo: code, comments, docs, commit messages, PRs, config, error messages | |
-| Module folder | `auth/`, `infra/<tool>/`, `apps/<app-name>/` | `apps/firewall-manager/` |
-| Service name | `<module>-<component>` | `auth-keycloak`, `firewall-postgres` |
+| Module folder | `<module>/`, `infra/<tool>/` | `auth/`, `infra/pgadmin/` |
+| Service name | `<module>-<component>` | `auth-keycloak`, `auth-postgres` |
 | Container name | `fire-<service>` | `fire-auth-keycloak` |
-| Database | One dedicated Postgres per module | `auth-postgres`, `firewall-postgres` |
+| Database | One dedicated Postgres per module | `auth-postgres` |
 | Configuration | `.env` inside the module folder, with a committed `.env.example` | `auth/.env` |
 | Network | All modules share the `fire-net` network and reach each other by service name | `http://auth-keycloak:8080` |
 
 ### Host ports
 
-| Range | Module | Service | Port |
-|---|---|---|---|
-| 4141x | auth + infra | auth-postgres (localhost only) | 41410 |
-| | | pgadmin | 41411 |
-| | | auth-keycloak | 41412 |
-| 4142x | firewall-manager | (planned) | 41420+ |
-| 4143x… | next app | | |
+| Service | Port |
+|---|---|
+| auth-postgres (localhost only) | 41410 |
+| pgadmin | 41411 |
+| auth-keycloak | 41412 |
 
 ## Running
 
@@ -67,14 +63,3 @@ docker compose up -d
 | Postgres (auth) | `localhost:41410`, db/user `keycloak` |
 
 Run a single module: `docker compose -f auth/compose.yml up -d`.
-
-## Adding a new app
-
-1. Create `apps/<app-name>/` with `compose.yml`, `.env.example` and the source code (see `apps/firewall-manager/README.md`).
-2. Add it to the root `docker-compose.yml`:
-   ```yaml
-   - path: apps/<app-name>/compose.yml
-     env_file: apps/<app-name>/.env
-   ```
-3. Add the app's database to `infra/pgadmin/servers.json`.
-4. Create a client for the app in the Keycloak realm. Key the app's users by the token's `sub`, not by email.
