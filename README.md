@@ -9,10 +9,8 @@ Each module owns its services, configuration (`.env`) and database.
 fire/
 ├── docker-compose.yml        # Root compose: includes the modules below
 ├── auth/                     # Authentication module (SSO)
-│   ├── compose.yml           #   auth-keycloak + auth-postgres
-│   ├── .env.example
-│   └── keycloak/
-│       └── import/           #   realm *.json, imported on startup
+│   ├── compose.yml           #   auth (Keycloak) + auth-db (Postgres)
+│   └── .env.example
 └── infra/                    # Shared infrastructure tools
     └── pgadmin/
         ├── compose.yml
@@ -26,19 +24,22 @@ fire/
 |---|---|---|
 | Language | **English only** for everything in the repo: code, comments, docs, commit messages, PRs, config, error messages | |
 | Module folder | `<module>/`, `infra/<tool>/` | `auth/`, `infra/pgadmin/` |
-| Service name | `<module>-<component>` | `auth-keycloak`, `auth-postgres` |
-| Container name | `fire-<service>` | `fire-auth-keycloak` |
-| Database | One dedicated Postgres per module | `auth-postgres` |
+| Service name | Main service: `<module>`; database: `<module>-db` | `auth`, `auth-db` |
+| Container name | Same as the service name | `auth`, `auth-db` |
+| Database name / user | Same as the module name | `auth` |
+| Volume name | `<service>-data` | `auth-db-data` |
+| Env variables | Prefixed with the module name in upper case | `AUTH_PORT`, `AUTH_DB_PASSWORD` |
+| Database | One dedicated Postgres per module | `auth-db` |
 | Configuration | `.env` inside the module folder, with a committed `.env.example` | `auth/.env` |
-| Network | All modules share the `fire-net` network and reach each other by service name | `http://auth-keycloak:8080` |
+| Network | All modules share the `fire` network and reach each other by service name | `http://auth:8080` |
 
 ### Host ports
 
 | Service | Port |
 |---|---|
-| auth-postgres (localhost only) | 41410 |
+| auth-db (localhost only) | 41410 |
 | pgadmin | 41411 |
-| auth-keycloak | 41412 |
+| auth | 41412 |
 
 ## Running
 
@@ -58,8 +59,8 @@ docker compose up -d
 
 | Service | URL |
 |---|---|
-| Keycloak admin | http://localhost:41412/admin |
+| auth (Keycloak admin) | http://localhost:41412/admin |
 | pgAdmin | http://localhost:41411 |
-| Postgres (auth) | `localhost:41410`, db/user `keycloak` |
+| auth-db (Postgres) | `localhost:41410`, db/user `auth` |
 
 Run a single module: `docker compose -f auth/compose.yml up -d`.

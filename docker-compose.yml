@@ -1,7 +1,7 @@
 # Root compose: aggregates all modules of the FIRE system.
 # Each module owns its compose file and .env inside its own folder.
 #   docker compose up -d                 # start everything
-#   docker compose up -d auth-keycloak   # start a single service
+#   docker compose up -d auth   # start a single service
 name: fire
 
 include:
@@ -13,7 +13,7 @@ include:
   - path: infra/pgadmin/compose.yml
     env_file: infra/pgadmin/.env
 
-# Shared network for all modules (fixed name: fire-net)
+# Shared network for all modules (fixed name: fire)
 networks:
   default:
-    name: fire-net
+    name: fire

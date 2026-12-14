@@ -1,45 +1,23 @@
 # AUTH module: Keycloak (SSO) + a dedicated Postgres holding user account data.
 # Run this module alone: docker compose -f auth/compose.yml up -d
 services:
-  auth-postgres:
-    image: postgres:16-alpine
-    container_name: fire-auth-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: keycloak
-      POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD is not set in auth/.env}
-    volumes:
-      - auth_postgres_data:/var/lib/postgresql/data
-    ports:
-      # Bound to localhost only. Inside the docker network use auth-postgres:5432
-      - "127.0.0.1:${AUTH_DB_PORT:-41410}:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  auth-keycloak:
+  auth:
     image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.0}
-    container_name: fire-auth-keycloak
+    container_name: auth
     restart: unless-stopped
-    # --import-realm: load realm *.json files from keycloak/import (if any)
-    command: ["start-dev", "--import-realm"]
+    command: ["start-dev"]
     environment:
       KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://auth-postgres:5432/keycloak
-      KC_DB_USERNAME: keycloak
+      KC_DB_URL: jdbc:postgresql://auth-db:5432/auth
+      KC_DB_USERNAME: auth
       KC_DB_PASSWORD: ${AUTH_DB_PASSWORD}
-      KC_HOSTNAME: ${KEYCLOAK_HOSTNAME:-http://localhost:41412}
+      KC_HOSTNAME: ${AUTH_HOSTNAME:-http://localhost:41412}
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?KEYCLOAK_ADMIN_USER is not set in auth/.env}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is not set in auth/.env}
-    volumes:
-      - ./keycloak/import:/opt/keycloak/data/import:ro
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${AUTH_ADMIN_USER:?AUTH_ADMIN_USER is not set in auth/.env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:?AUTH_ADMIN_PASSWORD is not set in auth/.env}
     ports:
-      - "${KEYCLOAK_PORT:-41412}:8080"
+      - "${AUTH_PORT:-41412}:8080"
     healthcheck:
       # The Keycloak image has no curl -> query /health/ready (management port 9000) via bash
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
@@ -48,8 +26,27 @@ services:
       retries: 30
       start_period: 30s
     depends_on:
-      auth-postgres:
+      auth-db:
         condition: service_healthy
 
+  auth-db:
+    image: postgres:16-alpine
+    container_name: auth-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD is not set in auth/.env}
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    ports:
+      # Bound to localhost only. Inside the docker network use auth-db:5432
+      - "127.0.0.1:${AUTH_DB_PORT:-41410}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth -d auth"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
-  auth_postgres_data:
+  auth-db-data:
