@@ -1,12 +1,12 @@
 {
   "Servers": {
     "1": {
-      "Name": "fire-postgres",
-      "Group": "Servers",
-      "Host": "postgres",
+      "Name": "auth-postgres (Keycloak)",
+      "Group": "FIRE",
+      "Host": "auth-postgres",
       "Port": 5432,
-      "MaintenanceDB": "postgres",
-      "Username": "postgres",
+      "MaintenanceDB": "keycloak",
+      "Username": "keycloak",
       "SSLMode": "prefer"
     }
   }

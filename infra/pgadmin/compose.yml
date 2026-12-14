@@ -1,0 +1,19 @@
+# pgAdmin: shared admin tool for every module's Postgres.
+# Servers are declared in servers.json.
+services:
+  pgadmin:
+    image: dpage/pgadmin4:${PGADMIN_VERSION:-8.14}
+    container_name: fire-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:?PGADMIN_DEFAULT_EMAIL is not set in infra/pgadmin/.env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?PGADMIN_DEFAULT_PASSWORD is not set in infra/pgadmin/.env}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./servers.json:/pgadmin4/servers.json:ro
+    ports:
+      - "${PGADMIN_PORT:-41411}:80"
+
+volumes:
+  pgadmin_data:
