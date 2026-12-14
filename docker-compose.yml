@@ -1,60 +1,23 @@
-services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: fire-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
-      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
-      FIRE_DB_PASSWORD: ${FIRE_DB_PASSWORD}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "41410:41410"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+# Compose gốc: gom tất cả module của hệ thống FIRE.
+# Mỗi module tự quản lý compose + .env riêng trong thư mục của nó.
+#   docker compose up -d                 # chạy toàn bộ
+#   docker compose up -d auth-keycloak   # chạy 1 service
+name: fire
 
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: fire-pgadmin
-    restart: unless-stopped
-    environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
-      PGADMIN_CONFIG_SERVER_MODE: "False"
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin
-      - ./infra/pgadmin/servers.json:/pgadmin4/servers.json:ro
-    ports:
-      - "41411:41411"
-    depends_on:
-      postgres:
-        condition: service_healthy
+include:
+  # --- Module xác thực (SSO): Keycloak + Postgres chứa account user ---
+  - path: auth/compose.yml
+    env_file: auth/.env
 
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.0
-    container_name: fire-keycloak
-    restart: unless-stopped
-    command: start-dev
-    environment:
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:41410/keycloak
-      KC_DB_USERNAME: keycloak
-      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
-      KC_HEALTH_ENABLED: "true"
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
-    ports:
-      - "41412:41412"
-    depends_on:
-      postgres:
-        condition: service_healthy
+  # --- Công cụ quản trị DB ---
+  - path: infra/pgadmin/compose.yml
+    env_file: infra/pgadmin/.env
 
-volumes:
-  postgres_data:
-  pgadmin_data:
+  # --- Ứng dụng (bật khi module sẵn sàng) ---
+  # - path: apps/firewall-manager/compose.yml
+  #   env_file: apps/firewall-manager/.env
+
+# Mạng dùng chung cho mọi module (tên cố định: fire-net)
+networks:
+  default:
+    name: fire-net

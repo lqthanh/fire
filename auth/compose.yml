@@ -1,0 +1,55 @@
+# Module AUTH: Keycloak (SSO) + Postgres riêng chứa dữ liệu account user.
+# Chạy riêng module: docker compose -f auth/compose.yml up -d
+services:
+  auth-postgres:
+    image: postgres:16-alpine
+    container_name: fire-auth-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?Thiếu AUTH_DB_PASSWORD trong auth/.env}
+    volumes:
+      - auth_postgres_data:/var/lib/postgresql/data
+    ports:
+      # Chỉ mở cho localhost. Trong mạng docker dùng auth-postgres:5432
+      - "127.0.0.1:${AUTH_DB_PORT:-41410}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  auth-keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.0}
+    container_name: fire-auth-keycloak
+    restart: unless-stopped
+    # --import-realm: nạp các file realm *.json trong keycloak/import (nếu có)
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://auth-postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      KC_HOSTNAME: ${KEYCLOAK_HOSTNAME:-http://localhost:41412}
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?Thiếu KEYCLOAK_ADMIN_USER trong auth/.env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Thiếu KEYCLOAK_ADMIN_PASSWORD trong auth/.env}
+    volumes:
+      - ./keycloak/import:/opt/keycloak/data/import:ro
+    ports:
+      - "${KEYCLOAK_PORT:-41412}:8080"
+    healthcheck:
+      # Image Keycloak không có curl -> gọi /health/ready (cổng management 9000) bằng bash
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      auth-postgres:
+        condition: service_healthy
+
+volumes:
+  auth_postgres_data:

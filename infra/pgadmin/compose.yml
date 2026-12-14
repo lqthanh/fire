@@ -1,0 +1,19 @@
+# pgAdmin: công cụ quản trị chung cho các Postgres của mọi module.
+# Danh sách server khai báo trong servers.json.
+services:
+  pgadmin:
+    image: dpage/pgadmin4:${PGADMIN_VERSION:-8.14}
+    container_name: fire-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:?Thiếu PGADMIN_DEFAULT_EMAIL trong infra/pgadmin/.env}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?Thiếu PGADMIN_DEFAULT_PASSWORD trong infra/pgadmin/.env}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./servers.json:/pgadmin4/servers.json:ro
+    ports:
+      - "${PGADMIN_PORT:-41411}:80"
+
+volumes:
+  pgadmin_data:
