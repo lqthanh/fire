@@ -1,9 +1,9 @@
 # Realm import
 
-Đặt file realm export (`*.json`) vào thư mục này. Khi khởi động, Keycloak
-(`--import-realm`) sẽ tự tạo realm nếu realm đó **chưa tồn tại**.
+Put realm export files (`*.json`) in this folder. On startup Keycloak
+(`--import-realm`) creates each realm that **does not exist yet**.
 
-Export realm đang chạy ra file:
+Export a running realm to a file:
 
 ```bash
 docker exec fire-auth-keycloak /opt/keycloak/bin/kc.sh export \
@@ -11,4 +11,4 @@ docker exec fire-auth-keycloak /opt/keycloak/bin/kc.sh export \
 docker cp fire-auth-keycloak:/tmp/export/fire-realm.json auth/keycloak/import/
 ```
 
-> Không commit file có chứa mật khẩu user hay client secret thật.
+> Do not commit files containing real user passwords or client secrets.

@@ -1,49 +1,50 @@
 # FIRE
 
-Hệ thống gồm nhiều module, đăng nhập tập trung (SSO) qua **Keycloak**.
-Mỗi module tự quản lý service, cấu hình (`.env`) và database của mình.
+A multi-module system with centralized sign-in (SSO) through **Keycloak**.
+Each module owns its services, configuration (`.env`) and database.
 
-## Cấu trúc thư mục
+## Folder structure
 
 ```
 fire/
-├── docker-compose.yml        # Compose gốc: include các module bên dưới
-├── auth/                     # Module xác thực (SSO)
+├── docker-compose.yml        # Root compose: includes the modules below
+├── auth/                     # Authentication module (SSO)
 │   ├── compose.yml           #   auth-keycloak + auth-postgres
 │   ├── .env.example
 │   └── keycloak/
-│       └── import/           #   realm *.json, tự import khi khởi động
-├── infra/                    # Công cụ hạ tầng dùng chung
+│       └── import/           #   realm *.json, imported on startup
+├── infra/                    # Shared infrastructure tools
 │   └── pgadmin/
 │       ├── compose.yml
 │       ├── .env.example
-│       └── servers.json      #   danh sách DB hiện trong pgAdmin
-└── apps/                     # Các ứng dụng nghiệp vụ
-    └── firewall-manager/     #   Node.js + Postgres (chưa triển khai)
+│       └── servers.json      #   databases listed in pgAdmin
+└── apps/                     # Business applications
+    └── firewall-manager/     #   Node.js + Postgres (not implemented yet)
 ```
 
-## Quy ước
+## Conventions
 
-| Hạng mục | Quy ước | Ví dụ |
+| Item | Convention | Example |
 |---|---|---|
-| Thư mục module | `auth/`, `infra/<tool>/`, `apps/<tên-app>/` | `apps/firewall-manager/` |
-| Tên service | `<module>-<thành phần>` | `auth-keycloak`, `firewall-postgres` |
-| Tên container | `fire-<service>` | `fire-auth-keycloak` |
-| Database | Mỗi module một Postgres riêng | `auth-postgres`, `firewall-postgres` |
-| Cấu hình | `.env` nằm trong thư mục module, commit kèm `.env.example` | `auth/.env` |
-| Mạng | Mọi module dùng chung mạng `fire-net`, gọi nhau bằng tên service | `http://auth-keycloak:8080` |
+| Language | **English only** for everything in the repo: code, comments, docs, commit messages, PRs, config, error messages | |
+| Module folder | `auth/`, `infra/<tool>/`, `apps/<app-name>/` | `apps/firewall-manager/` |
+| Service name | `<module>-<component>` | `auth-keycloak`, `firewall-postgres` |
+| Container name | `fire-<service>` | `fire-auth-keycloak` |
+| Database | One dedicated Postgres per module | `auth-postgres`, `firewall-postgres` |
+| Configuration | `.env` inside the module folder, with a committed `.env.example` | `auth/.env` |
+| Network | All modules share the `fire-net` network and reach each other by service name | `http://auth-keycloak:8080` |
 
-### Cổng (host)
+### Host ports
 
-| Dải | Module | Service | Cổng |
+| Range | Module | Service | Port |
 |---|---|---|---|
-| 4141x | auth + infra | auth-postgres (chỉ localhost) | 41410 |
+| 4141x | auth + infra | auth-postgres (localhost only) | 41410 |
 | | | pgadmin | 41411 |
 | | | auth-keycloak | 41412 |
-| 4142x | firewall-manager | (dự kiến) | 41420+ |
-| 4143x… | app tiếp theo | | |
+| 4142x | firewall-manager | (planned) | 41420+ |
+| 4143x… | next app | | |
 
-## Chạy
+## Running
 
 ```bash
 cp auth/.env.example auth/.env
@@ -53,27 +54,27 @@ cp auth/.env.example auth/.env
 cp infra/pgadmin/.env.example infra/pgadmin/.env
 ```
 
-Sửa mật khẩu trong các file `.env` vừa tạo, rồi chạy:
+Change the passwords in the new `.env` files, then run:
 
 ```bash
 docker compose up -d
 ```
 
-| Dịch vụ | URL |
+| Service | URL |
 |---|---|
 | Keycloak admin | http://localhost:41412/admin |
 | pgAdmin | http://localhost:41411 |
 | Postgres (auth) | `localhost:41410`, db/user `keycloak` |
 
-Chạy riêng một module: `docker compose -f auth/compose.yml up -d`.
+Run a single module: `docker compose -f auth/compose.yml up -d`.
 
-## Thêm một app mới
+## Adding a new app
 
-1. Tạo `apps/<tên-app>/` gồm `compose.yml`, `.env.example` và mã nguồn (xem `apps/firewall-manager/README.md`).
-2. Thêm vào `docker-compose.yml` ở gốc:
+1. Create `apps/<app-name>/` with `compose.yml`, `.env.example` and the source code (see `apps/firewall-manager/README.md`).
+2. Add it to the root `docker-compose.yml`:
    ```yaml
-   - path: apps/<tên-app>/compose.yml
-     env_file: apps/<tên-app>/.env
+   - path: apps/<app-name>/compose.yml
+     env_file: apps/<app-name>/.env
    ```
-3. Thêm DB của app vào `infra/pgadmin/servers.json`.
-4. Tạo client cho app trong realm Keycloak. Lưu user bên app theo `sub` của token, không dùng email.
+3. Add the app's database to `infra/pgadmin/servers.json`.
+4. Create a client for the app in the Keycloak realm. Key the app's users by the token's `sub`, not by email.

@@ -1,9 +1,9 @@
-# Firewall Manager (chưa triển khai)
+# Firewall Manager (not implemented yet)
 
-Ứng dụng quản lý Windows Firewall. Stack dự kiến: **Node.js + Postgres riêng**,
-đăng nhập qua SSO của module `auth` (Keycloak, realm `fire`).
+Windows Firewall management application. Planned stack: **Node.js + a dedicated Postgres**,
+with sign-in through the `auth` module's SSO (Keycloak, realm `fire`).
 
-## Cấu trúc dự kiến
+## Planned layout
 
 ```
 apps/firewall-manager/
@@ -16,10 +16,10 @@ apps/firewall-manager/
     └── migrations/
 ```
 
-## Khi bắt đầu làm
+## Getting started
 
-1. Tạo các file trên. Đặt tên service có tiền tố `firewall-` và container có tiền tố `fire-firewall-`.
-2. Dùng cổng trong dải `4142x` (xem bảng cổng trong README ở gốc repo).
-3. Bỏ comment dòng `include` của module này trong `docker-compose.yml` ở gốc.
-4. Thêm server `firewall-postgres` vào `infra/pgadmin/servers.json`.
-5. Tạo client `firewall-manager` trong realm `fire` của Keycloak.
+1. Create the files above. Prefix service names with `firewall-` and container names with `fire-firewall-`.
+2. Use ports in the `4142x` range (see the port table in the root README).
+3. Uncomment this module's `include` entry in the root `docker-compose.yml`.
+4. Add the `firewall-postgres` server to `infra/pgadmin/servers.json`.
+5. Create a `firewall-manager` client in Keycloak's `fire` realm.

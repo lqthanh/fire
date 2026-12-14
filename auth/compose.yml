@@ -1,5 +1,5 @@
-# Module AUTH: Keycloak (SSO) + Postgres riêng chứa dữ liệu account user.
-# Chạy riêng module: docker compose -f auth/compose.yml up -d
+# AUTH module: Keycloak (SSO) + a dedicated Postgres holding user account data.
+# Run this module alone: docker compose -f auth/compose.yml up -d
 services:
   auth-postgres:
     image: postgres:16-alpine
@@ -8,11 +8,11 @@ services:
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?Thiếu AUTH_DB_PASSWORD trong auth/.env}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD is not set in auth/.env}
     volumes:
       - auth_postgres_data:/var/lib/postgresql/data
     ports:
-      # Chỉ mở cho localhost. Trong mạng docker dùng auth-postgres:5432
+      # Bound to localhost only. Inside the docker network use auth-postgres:5432
       - "127.0.0.1:${AUTH_DB_PORT:-41410}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
@@ -24,7 +24,7 @@ services:
     image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.0}
     container_name: fire-auth-keycloak
     restart: unless-stopped
-    # --import-realm: nạp các file realm *.json trong keycloak/import (nếu có)
+    # --import-realm: load realm *.json files from keycloak/import (if any)
     command: ["start-dev", "--import-realm"]
     environment:
       KC_DB: postgres
@@ -34,14 +34,14 @@ services:
       KC_HOSTNAME: ${KEYCLOAK_HOSTNAME:-http://localhost:41412}
       KC_HEALTH_ENABLED: "true"
       KC_METRICS_ENABLED: "true"
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?Thiếu KEYCLOAK_ADMIN_USER trong auth/.env}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Thiếu KEYCLOAK_ADMIN_PASSWORD trong auth/.env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?KEYCLOAK_ADMIN_USER is not set in auth/.env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is not set in auth/.env}
     volumes:
       - ./keycloak/import:/opt/keycloak/data/import:ro
     ports:
       - "${KEYCLOAK_PORT:-41412}:8080"
     healthcheck:
-      # Image Keycloak không có curl -> gọi /health/ready (cổng management 9000) bằng bash
+      # The Keycloak image has no curl -> query /health/ready (management port 9000) via bash
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
       interval: 10s
       timeout: 5s

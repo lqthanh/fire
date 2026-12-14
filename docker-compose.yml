@@ -1,23 +1,23 @@
-# Compose gốc: gom tất cả module của hệ thống FIRE.
-# Mỗi module tự quản lý compose + .env riêng trong thư mục của nó.
-#   docker compose up -d                 # chạy toàn bộ
-#   docker compose up -d auth-keycloak   # chạy 1 service
+# Root compose: aggregates all modules of the FIRE system.
+# Each module owns its compose file and .env inside its own folder.
+#   docker compose up -d                 # start everything
+#   docker compose up -d auth-keycloak   # start a single service
 name: fire
 
 include:
-  # --- Module xác thực (SSO): Keycloak + Postgres chứa account user ---
+  # --- Auth module (SSO): Keycloak + Postgres holding user accounts ---
   - path: auth/compose.yml
     env_file: auth/.env
 
-  # --- Công cụ quản trị DB ---
+  # --- DB administration tool ---
   - path: infra/pgadmin/compose.yml
     env_file: infra/pgadmin/.env
 
-  # --- Ứng dụng (bật khi module sẵn sàng) ---
+  # --- Applications (uncomment when the module is ready) ---
   # - path: apps/firewall-manager/compose.yml
   #   env_file: apps/firewall-manager/.env
 
-# Mạng dùng chung cho mọi module (tên cố định: fire-net)
+# Shared network for all modules (fixed name: fire-net)
 networks:
   default:
     name: fire-net
