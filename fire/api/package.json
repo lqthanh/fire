@@ -29,7 +29,8 @@
     "postmigration:create": "prettier --write src/database/migrations",
     "premigration:run": "npm run build",
     "premigration:revert": "npm run build",
-    "premigration:show": "npm run build"
+    "premigration:show": "npm run build",
+    "pretest:e2e": "npm run build"
   },
   "dependencies": {
     "@nestjs/authentication": "^1.0.0",

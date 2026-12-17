@@ -8,8 +8,8 @@ import { buildDataSourceOptions } from './database.options.js';
   imports: [
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) =>
-        buildDataSourceOptions({
+      useFactory: (config: ConfigService<Env, true>) => ({
+        ...buildDataSourceOptions({
           FIRE_DB_HOST: config.get('FIRE_DB_HOST', { infer: true }),
           FIRE_DB_PORT: config.get('FIRE_DB_PORT', { infer: true }),
           FIRE_DB_NAME: config.get('FIRE_DB_NAME', { infer: true }),
@@ -20,6 +20,11 @@ import { buildDataSourceOptions } from './database.options.js';
           }),
           FIRE_DB_LOGGING: config.get('FIRE_DB_LOGGING', { infer: true }),
         }),
+        // The app registers the entities its modules declare with forFeature();
+        // the glob in the shared options is for the TypeORM CLI.
+        entities: [],
+        autoLoadEntities: true,
+      }),
     }),
   ],
 })

@@ -102,7 +102,9 @@ export abstract class BaseRepository<
       createdBy: actor,
       updatedBy: actor,
     } as DeepPartial<E>);
-    return this.repository.save(entity);
+    const saved = await this.repository.save(entity);
+    // Read it back: save() doesn't load relations (creator, updater).
+    return (await this.findById(saved.id)) ?? saved;
   }
 
   /**

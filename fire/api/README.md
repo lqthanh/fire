@@ -30,7 +30,10 @@ src/
 │   ├── data-source.ts       # TypeORM CLI entry point
 │   └── migrations/          # generated migrations, committed
 ├── auth/                    # Keycloak token verification, RolePolicy, GET /api/auth/me
+├── users/                   # user_profile: names of the users in audit fields
+├── rules/                   # firewall rules and their addresses
 └── health/                  # /health and /ready
+test/                        # e2e tests (real app, PostgreSQL, fake Keycloak)
 ```
 
 ## Local development
@@ -51,6 +54,45 @@ npm run start:dev
 ```
 
 Swagger UI: http://localhost:41421/docs
+
+## Resources
+
+| Resource | Table | Read | Write |
+|---|---|---|---|
+| `/api/rules` | `rule` | any signed-in user | `rule-admin` |
+| `/api/rule-addresses` | `rule_address` | any signed-in user | `rule-admin`, or `ip-register` for the addresses they registered |
+
+### `rule`: one Windows Firewall rule
+
+Columns follow the tabs of the rule's Properties dialog. Empty lists mean "any".
+
+| Tab | Columns | PowerShell |
+|---|---|---|
+| (identity) | `id` | `-Name FIRE-<id>` |
+| General | `display_name` (unique), `description`, `enabled`, `action` (`allow` / `block`) | `-DisplayName`, `-Description`, `-Enabled`, `-Action` |
+| (new) | `direction` (`inbound` / `outbound`) | `-Direction` |
+| Programs and Services | `program`, `service` | `-Program`, `-Service` |
+| Protocols and Ports | `protocol`, `local_ports`, `remote_ports`, `icmp_types` | `-Protocol`, `-LocalPort`, `-RemotePort`, `-IcmpType` |
+| Scope | `local_address_mode`, `remote_address_mode` (`any` / `specific`) + `rule_address` rows | `-LocalAddress`, `-RemoteAddress` |
+| Advanced | `profiles`, `interface_types`, `edge_traversal` | `-Profile`, `-InterfaceType`, `-EdgeTraversalPolicy` |
+
+Checked as Windows does: ports need `tcp` or `udp`, ICMP types need `icmpv4` or `icmpv6`,
+edge traversal other than `block` needs `inbound`. Values are normalized (`17` -> `udp`,
+`0053` -> `53`, duplicates removed).
+
+### `rule_address`: one address of a rule's Scope tab
+
+`side` is `remote` (default) or `local`; `address` is an IP, a subnet (CIDR or mask), a range
+`a-b` or a keyword (`LocalSubnet`, `DNS`, ...). Addresses are stored in canonical form
+(`10.0.0.1/32` -> `10.0.0.1`), so `UNIQUE (rule_id, side, address)` also catches the same
+address written differently. An address can only be added on a side whose mode is `specific`
+(422 otherwise), and is deleted with its rule.
+
+### `user_profile`
+
+A copy of each Keycloak user (id = `sub`, username, display name, email), refreshed from the
+token when the user calls the API. Audit fields in responses use it:
+`"createdBy": { "id": "...", "username": "ada", "displayName": "Ada Admin" }`.
 
 ## Database migrations
 
@@ -192,12 +234,29 @@ await dataSource.transaction(async (manager) => {
 });
 ```
 
+## Tests
+
+```bash
+npm test
+```
+
+Unit tests (`src/**/*.spec.ts`), no database needed.
+
+```bash
+npm run test:e2e
+```
+
+End-to-end tests (`test/*.e2e-spec.ts`): build the app, apply the migrations to a fresh
+database and call every CRUD route over HTTP with tokens from a fake Keycloak (real token
+verification). They need the PostgreSQL server of `.env`, whose user may create databases,
+and use database `FIRE_E2E_DB_NAME` (default `fire_e2e`), **which they wipe**.
+
 ## Keycloak setup expected by the API
 
 In realm `fire`:
 
 - Client `fire-api`: represents this API. Its client roles are read as the caller's roles,
-  together with the realm roles.
+  together with the realm roles. Roles used: `rule-admin`, `ip-register`.
 - Frontend clients (and `fire-swagger` for Swagger UI): public clients with
   authorization code + PKCE, plus an **audience mapper** that adds `fire-api` to the
   access token's `aud`. Without it the API answers 401.

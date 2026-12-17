@@ -4,6 +4,7 @@ import {
   PreconditionFailedException,
 } from '@nestjs/common';
 import type { FindOptionsOrder, FindOptionsWhere } from 'typeorm';
+import type { UserProfile } from '../../users/user-profile.entity.js';
 import type { BaseEntity, EntityId } from '../database/base.entity.js';
 import type {
   BaseRepository,
@@ -23,12 +24,21 @@ export interface ResourceResponse<TId extends EntityId = EntityId> {
   version: number;
 }
 
+function toUserRef(id: string | null, profile: UserProfile | null | undefined) {
+  if (!id) return null;
+  return {
+    id,
+    username: profile?.username ?? null,
+    displayName: profile?.displayName ?? null,
+  };
+}
+
 /** The audit part of a response, from an entity. */
 export function toAuditResponse(entity: BaseEntity<EntityId>) {
   return {
-    createdBy: entity.createdBy,
+    createdBy: toUserRef(entity.createdBy, entity.creator),
     createdOn: entity.createdOn.toISOString(),
-    updatedBy: entity.updatedBy,
+    updatedBy: toUserRef(entity.updatedBy, entity.updater),
     updatedOn: entity.updatedOn.toISOString(),
     version: entity.version,
   };

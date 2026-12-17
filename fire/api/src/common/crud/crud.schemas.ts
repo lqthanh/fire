@@ -67,11 +67,18 @@ export type ListQuery<F extends string = string> = {
   sort: { field: F; direction: 'ASC' | 'DESC' }[];
 };
 
+/** A user as shown in responses: id (Keycloak `sub`) plus names from `user_profile`. */
+export const userRefSchema = z.object({
+  id: z.string(),
+  username: z.string().nullable(),
+  displayName: z.string().nullable(),
+});
+
 /** Audit fields every resource returns. */
 export const auditResponseSchema = z.object({
-  createdBy: z.string().nullable(),
+  createdBy: userRefSchema.nullable(),
   createdOn: z.iso.datetime(),
-  updatedBy: z.string().nullable(),
+  updatedBy: userRefSchema.nullable(),
   updatedOn: z.iso.datetime(),
   version: z.int(),
 });
