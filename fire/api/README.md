@@ -21,12 +21,15 @@ src/
 ├── app.module.ts            # root module
 ├── swagger.ts
 ├── config/env.schema.ts     # every environment variable, validated at startup
+├── common/
+│   ├── database/            # BaseEntity, BaseRepository, snake_case naming, Postgres errors
+│   └── crud/                # BaseCrudService, CrudController(), query/response schemas, ETags
 ├── database/
 │   ├── database.module.ts   # TypeOrmModule for the app
 │   ├── database.options.ts  # options shared by the app and the CLI
 │   ├── data-source.ts       # TypeORM CLI entry point
 │   └── migrations/          # generated migrations, committed
-├── auth/                    # Keycloak token verification, GET /api/auth/me
+├── auth/                    # Keycloak token verification, RolePolicy, GET /api/auth/me
 └── health/                  # /health and /ready
 ```
 
@@ -66,6 +69,128 @@ npm run migration:run
 Other commands: `npm run migration:show`, `npm run migration:revert`,
 `npm run migration:create -- src/database/migrations/<Name>` (empty migration).
 In Docker, `fire-api` applies pending migrations at startup (`FIRE_DB_MIGRATIONS_RUN=true`).
+
+## REST conventions
+
+Every resource built on `CrudController()` exposes the same routes under `/api/<resources>`:
+
+| Route | Success | Errors |
+|---|---|---|
+| `GET /` `?page=1&limit=20&sort=name,-createdOn` + filters | 200 `{ items, page, limit, total }` | 400 |
+| `GET /:id` | 200 + `ETag` | 400, 404 |
+| `POST /` | 201 + `Location` + `ETag` | 400, 409 |
+| `PATCH /:id` (partial update, optional `If-Match`) | 200 + `ETag` | 400, 404, 409, 412 |
+| `DELETE /:id` (optional `If-Match`) | 204 | 404, 409, 412 |
+
+Every route answers 401 without a valid token and 403 without a required role.
+
+- Names: plural nouns in the path (`/api/rules`), camelCase JSON fields. Actions that are
+  not CRUD are sub-resources: `POST /api/rules/:id/apply`.
+- Bodies are validated with Zod; unknown fields are rejected (400). A unique or foreign-key
+  violation is a 409.
+- Optimistic concurrency: the `ETag` is the row `version`. Send it back in `If-Match`;
+  if someone changed the row in between, the write answers 412.
+- Error body: `{ statusCode, message, error }` (Nest's default).
+
+## Entities
+
+Every entity extends `UuidEntity` (UUID key) or `IntEntity` (identity key), which both extend
+`BaseEntity<TId>` and its audit columns:
+
+| Column | Set by |
+|---|---|
+| `id` | PostgreSQL (`gen_random_uuid()` or identity) |
+| `created_by`, `updated_by` | `BaseRepository`, from the caller's Keycloak `sub` (null for system writes) |
+| `created_on`, `updated_on` | TypeORM (`timestamptz`) |
+| `version` | TypeORM, incremented on every update |
+
+Tables and columns are snake_case (`SnakeNamingStrategy`); properties stay camelCase.
+
+## Adding a resource
+
+One folder per resource, e.g. `src/rules/`:
+
+```ts
+// rule.entity.ts
+@Entity()
+export class Rule extends UuidEntity {
+  @Column({ unique: true }) name: string;
+  @Column({ default: true }) enabled: boolean;
+}
+
+// rule.schemas.ts
+export const createRuleSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  enabled: z.boolean().default(true),
+});
+export const updateRuleSchema = patchSchema(createRuleSchema); // never .partial(): it re-applies defaults
+export const ruleResponseSchema = z
+  .object({ id: z.uuid(), name: z.string(), enabled: z.boolean() })
+  .extend(auditResponseSchema.shape);
+export const ruleListQuerySchema = listQuerySchema(['name', 'createdOn']).extend({
+  enabled: z.stringbool().optional(),
+});
+
+// rule.repository.ts: the entity's own queries go here
+@Injectable()
+export class RuleRepository extends BaseRepository<Rule> {
+  constructor(@InjectRepository(Rule) repository: Repository<Rule>, auth: AuthenticationContext) {
+    super(repository, auth);
+  }
+}
+
+// rules.service.ts: business rules; override create/update/remove to add more
+@Injectable()
+export class RulesService extends BaseCrudService<Rule, CreateRule, UpdateRule, RuleResponse, RuleListQuery> {
+  protected readonly resourceName = 'Rule';
+  constructor(repository: RuleRepository) {
+    super(repository);
+  }
+  protected toResponse(rule: Rule): RuleResponse {
+    return { id: rule.id, name: rule.name, enabled: rule.enabled, ...toAuditResponse(rule) };
+  }
+  protected buildWhere(query: RuleListQuery): FindOptionsWhere<Rule> {
+    return query.enabled === undefined ? {} : { enabled: query.enabled };
+  }
+}
+
+// rules.controller.ts
+@ApiTags('rules')
+@Controller('rules')
+export class RulesController extends CrudController({
+  name: 'rule',
+  idSchema: uuidIdSchema,
+  createSchema: createRuleSchema,
+  updateSchema: updateRuleSchema,
+  responseSchema: ruleResponseSchema,
+  listQuerySchema: ruleListQuerySchema,
+  roles: { create: ['rule-admin'], update: ['rule-admin'], delete: ['rule-admin'] },
+}) {
+  constructor(service: RulesService) {
+    super(service);
+  }
+}
+
+// rules.module.ts, then add RulesModule to AppModule's imports
+@Module({
+  imports: [TypeOrmModule.forFeature([Rule])],
+  controllers: [RulesController],
+  providers: [RuleRepository, RulesService],
+})
+export class RulesModule {}
+```
+
+Then generate the migration (`npm run migration:generate -- src/database/migrations/AddRules`),
+review it and commit it with the code.
+
+Writes that span several repositories run in one transaction with `repository.with(manager)`:
+
+```ts
+await dataSource.transaction(async (manager) => {
+  await rules.with(manager).create(...);
+  await addresses.with(manager).create(...);
+});
+```
 
 ## Keycloak setup expected by the API
 

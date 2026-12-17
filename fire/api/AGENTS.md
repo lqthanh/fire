@@ -33,6 +33,7 @@ In this project:
 - `src/config/env.schema.ts` is the single list of environment variables (Zod), validated at startup.
 - Persistence is TypeORM on PostgreSQL. Entities are `*.entity.ts` files; the schema only changes through migrations in `src/database/migrations` (`synchronize` is off). `src/database/data-source.ts` is the TypeORM CLI entry point.
 - Authentication: Keycloak access tokens, verified by `src/auth/keycloak-jwt.provider.ts` through `@nestjs/authentication`'s global guard. Authorization: `@nestjs/authorization` denies every route that declares no `@Can(...)`, `@Can.Anyone()` or `@Public()`.
+- New resources build on `src/common`: entities extend `UuidEntity`/`IntEntity`, repositories extend `BaseRepository`, services extend `BaseCrudService`, controllers extend `CrudController({...})`. Follow "Adding a resource" and the REST conventions in `README.md`. Update bodies use `patchSchema()`, never `.partial()`.
 - Unit tests sit beside the code as `*.spec.ts`; e2e tests go in `test/`. Vitest runs them (`npm test`, `npm run test:e2e`).
 
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
