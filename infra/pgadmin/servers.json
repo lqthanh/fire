@@ -8,6 +8,15 @@
       "MaintenanceDB": "auth",
       "Username": "auth",
       "SSLMode": "prefer"
+    },
+    "2": {
+      "Name": "fire-db",
+      "Group": "FIRE",
+      "Host": "fire-db",
+      "Port": 5432,
+      "MaintenanceDB": "fire",
+      "Username": "fire",
+      "SSLMode": "prefer"
     }
   }
 }
