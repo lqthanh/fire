@@ -9,6 +9,10 @@ include:
   - path: auth/compose.yml
     env_file: auth/.env
 
+  # --- FIRE module: firewall rule management API + Postgres ---
+  - path: fire/compose.yml
+    env_file: fire/.env
+
   # --- DB administration tool ---
   - path: infra/pgadmin/compose.yml
     env_file: infra/pgadmin/.env

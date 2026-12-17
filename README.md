@@ -11,6 +11,10 @@ fire/
 ├── auth/                     # Authentication module (SSO)
 │   ├── compose.yml           #   auth (Keycloak) + auth-db (Postgres)
 │   └── .env.example
+├── fire/                     # Firewall rule management module
+│   ├── compose.yml           #   fire-api (NestJS) + fire-db (Postgres)
+│   ├── .env.example
+│   └── api/                  #   fire-api source code (see fire/api/README.md)
 └── infra/                    # Shared infrastructure tools
     └── pgadmin/
         ├── compose.yml
@@ -23,8 +27,8 @@ fire/
 | Item | Convention | Example |
 |---|---|---|
 | Language | **English only** for everything in the repo: code, comments, docs, commit messages, PRs, config, error messages | |
-| Module folder | `<module>/`, `infra/<tool>/` | `auth/`, `infra/pgadmin/` |
-| Service name | Main service: `<module>`; database: `<module>-db` | `auth`, `auth-db` |
+| Module folder | `<module>/`, `infra/<tool>/`; source code of a service in `<module>/<part>/` | `auth/`, `fire/api/`, `infra/pgadmin/` |
+| Service name | Main service: `<module>`, or `<module>-<part>` when the module has several; database: `<module>-db` | `auth`, `fire-api`, `auth-db` |
 | Container name | Same as the service name | `auth`, `auth-db` |
 | Database name / user | Same as the module name | `auth` |
 | Volume name | `<service>-data` | `auth-db-data` |
@@ -40,11 +44,19 @@ fire/
 | auth-db (localhost only) | 41410 |
 | pgadmin | 41411 |
 | auth | 41412 |
+| fire-db (localhost only) | 41420 |
+| fire-api | 41421 |
+
+Each module gets its own block of ten ports: `auth` 4141x, `fire` 4142x.
 
 ## Running
 
 ```bash
 cp auth/.env.example auth/.env
+```
+
+```bash
+cp fire/.env.example fire/.env
 ```
 
 ```bash
@@ -62,5 +74,7 @@ docker compose up -d
 | auth (Keycloak admin) | http://localhost:41412/admin |
 | pgAdmin | http://localhost:41411 |
 | auth-db (Postgres) | `localhost:41410`, db/user `auth` |
+| fire-api (Swagger UI) | http://localhost:41421/docs |
+| fire-db (Postgres) | `localhost:41420`, db/user `fire` |
 
 Run a single module: `docker compose -f auth/compose.yml up -d`.

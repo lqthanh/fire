@@ -1,0 +1,59 @@
+# FIRE module: fire-api (NestJS) + fire-db (Postgres holding firewall rules and IPs).
+# Run this module alone: docker compose -f fire/compose.yml up -d
+services:
+  fire-api:
+    build: ./api
+    image: fire-api:${FIRE_API_VERSION:-latest}
+    container_name: fire-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      FIRE_API_PORT: 3000
+      FIRE_API_CORS_ORIGINS: ${FIRE_API_CORS_ORIGINS:-}
+      FIRE_API_SWAGGER_ENABLED: ${FIRE_API_SWAGGER_ENABLED:-true}
+      FIRE_DB_HOST: fire-db
+      FIRE_DB_PORT: 5432
+      FIRE_DB_NAME: fire
+      FIRE_DB_USER: fire
+      FIRE_DB_PASSWORD: ${FIRE_DB_PASSWORD:?FIRE_DB_PASSWORD is not set in fire/.env}
+      # Single instance: apply pending migrations at startup.
+      FIRE_DB_MIGRATIONS_RUN: "true"
+      # The issuer is the realm's public URL (the `iss` claim); the keys are
+      # fetched inside the docker network.
+      FIRE_AUTH_ISSUER: ${FIRE_AUTH_ISSUER:-http://localhost:41412/realms/fire}
+      FIRE_AUTH_JWKS_URL: ${FIRE_AUTH_JWKS_URL:-http://auth:8080/realms/fire/protocol/openid-connect/certs}
+      FIRE_AUTH_AUDIENCE: ${FIRE_AUTH_AUDIENCE:-fire-api}
+      FIRE_AUTH_SWAGGER_CLIENT_ID: ${FIRE_AUTH_SWAGGER_CLIENT_ID:-}
+    ports:
+      - "${FIRE_API_PORT:-41421}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ready >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    depends_on:
+      fire-db:
+        condition: service_healthy
+
+  fire-db:
+    image: postgres:16-alpine
+    container_name: fire-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fire
+      POSTGRES_USER: fire
+      POSTGRES_PASSWORD: ${FIRE_DB_PASSWORD:?FIRE_DB_PASSWORD is not set in fire/.env}
+    volumes:
+      - fire-db-data:/var/lib/postgresql/data
+    ports:
+      # Bound to localhost only. Inside the docker network use fire-db:5432
+      - "127.0.0.1:${FIRE_DB_PORT:-41420}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fire -d fire"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  fire-db-data:
