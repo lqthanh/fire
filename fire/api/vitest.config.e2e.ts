@@ -5,7 +5,10 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    include: ['**/*.e2e-spec.ts'],
-    passWithNoTests: true,
+    include: ['test/**/*.e2e-spec.ts'],
+    // The files share one database: run them one after another.
+    fileParallelism: false,
+    testTimeout: 20_000,
+    hookTimeout: 60_000,
   },
 });

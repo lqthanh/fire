@@ -34,6 +34,6 @@ In this project:
 - Persistence is TypeORM on PostgreSQL. Entities are `*.entity.ts` files; the schema only changes through migrations in `src/database/migrations` (`synchronize` is off). `src/database/data-source.ts` is the TypeORM CLI entry point.
 - Authentication: Keycloak access tokens, verified by `src/auth/keycloak-jwt.provider.ts` through `@nestjs/authentication`'s global guard. Authorization: `@nestjs/authorization` denies every route that declares no `@Can(...)`, `@Can.Anyone()` or `@Public()`.
 - New resources build on `src/common`: entities extend `UuidEntity`/`IntEntity`, repositories extend `BaseRepository`, services extend `BaseCrudService`, controllers extend `CrudController({...})`. Follow "Adding a resource" and the REST conventions in `README.md`. Update bodies use `patchSchema()`, never `.partial()`.
-- Unit tests sit beside the code as `*.spec.ts`; e2e tests go in `test/`. Vitest runs them (`npm test`, `npm run test:e2e`).
+- Unit tests sit beside the code as `*.spec.ts`; e2e tests go in `test/`. Vitest runs them (`npm test`, `npm run test:e2e`). The e2e tests boot the compiled app from `dist/` (built by `pretest:e2e`) against a wiped `fire_e2e` database, with tokens from `test/support/fake-keycloak.ts`; use `createTestApp()` and `users` from `test/support/test-app.ts`.
 
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.

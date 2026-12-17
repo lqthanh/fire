@@ -6,6 +6,8 @@ import { AuthModule } from './auth/auth.module.js';
 import { envSchema } from './config/env.schema.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { RulesModule } from './rules/rules.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
@@ -17,7 +19,9 @@ import { HealthModule } from './health/health.module.js';
     AuthenticationModule.forRoot({}),
     AuthorizationModule.forRoot(),
     AuthModule,
+    UsersModule,
     HealthModule,
+    RulesModule,
   ],
 })
 export class AppModule {}

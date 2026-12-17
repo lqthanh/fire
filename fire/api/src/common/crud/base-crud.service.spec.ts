@@ -4,6 +4,7 @@ import {
   PreconditionFailedException,
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
+import { UserProfile } from '../../users/user-profile.entity.js';
 import { UuidEntity } from '../database/base.entity.js';
 import type { BaseRepository } from '../database/base.repository.js';
 import { BaseCrudService, toAuditResponse } from './base-crud.service.js';
@@ -38,8 +39,14 @@ function item(overrides: Partial<Item> = {}): Item {
     id: 'a',
     name: 'one',
     createdBy: 'u',
+    creator: Object.assign(new UserProfile(), {
+      id: 'u',
+      username: 'alice',
+      displayName: 'Alice',
+    }),
     createdOn: new Date('2026-01-01T00:00:00Z'),
     updatedBy: 'u',
+    updater: null,
     updatedOn: new Date('2026-01-02T00:00:00Z'),
     version: 1,
     ...overrides,
@@ -136,9 +143,10 @@ describe('BaseCrudService', () => {
 
   it('serializes audit fields', () => {
     expect(toAuditResponse(item())).toEqual({
-      createdBy: 'u',
+      createdBy: { id: 'u', username: 'alice', displayName: 'Alice' },
       createdOn: '2026-01-01T00:00:00.000Z',
-      updatedBy: 'u',
+      // No profile row yet: the id is still returned.
+      updatedBy: { id: 'u', username: null, displayName: null },
       updatedOn: '2026-01-02T00:00:00.000Z',
       version: 1,
     });

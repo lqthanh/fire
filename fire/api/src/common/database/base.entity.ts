@@ -1,10 +1,13 @@
 import {
   Column,
   CreateDateColumn,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
   VersionColumn,
 } from 'typeorm';
+import { UserProfile } from '../../users/user-profile.entity.js';
 
 /** Types an entity id may have. */
 export type EntityId = string | number;
@@ -14,16 +17,34 @@ export type EntityId = string | number;
  * `version` are maintained by TypeORM on every insert and update;
  * `created_by` and `updated_by` are set by `BaseRepository` from the
  * signed-in user (Keycloak `sub`: usually a UUID, but not for federated users), or left null for system writes.
+ * `creator` and `updater` load the matching `user_profile` rows (no foreign
+ * key: audit must not depend on a profile row existing).
  */
 export abstract class AuditableEntity {
   @Column({ type: 'varchar', length: 255, nullable: true })
   createdBy: string | null;
+
+  @ManyToOne(() => UserProfile, {
+    eager: true,
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'created_by' })
+  creator: UserProfile | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdOn: Date;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   updatedBy: string | null;
+
+  @ManyToOne(() => UserProfile, {
+    eager: true,
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'updated_by' })
+  updater: UserProfile | null;
 
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedOn: Date;
