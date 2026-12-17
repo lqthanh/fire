@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
+import { SnakeNamingStrategy } from '../common/database/snake-naming.strategy.js';
 import type { Env } from '../config/env.schema.js';
 
 /**
@@ -33,6 +34,9 @@ export function buildDataSourceOptions(env: DatabaseEnv): DataSourceOptions {
     entities: [join(root, '**/*.entity.js')],
     migrations: [join(root, 'database/migrations/*.js')],
     migrationsTableName: 'migrations',
+    namingStrategy: new SnakeNamingStrategy(),
+    // gen_random_uuid() is built into PostgreSQL 13+: no uuid-ossp extension needed.
+    uuidExtension: 'pgcrypto',
     migrationsRun: env.FIRE_DB_MIGRATIONS_RUN,
     // Never let TypeORM alter the schema on its own: every change is a migration.
     synchronize: false,
