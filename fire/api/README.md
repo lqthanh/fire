@@ -17,12 +17,15 @@ Backend of the FIRE module: a NestJS API over `fire-db` (PostgreSQL).
 
 ```
 src/
-├── main.ts                  # bootstrap: prefix /api, CORS, Swagger, shutdown hooks
+├── main.ts                  # bootstrap: CORS, Swagger, listen
+├── app.setup.ts             # request id, security headers, body limit, prefix /api, pipe, filter
 ├── app.module.ts            # root module
-├── swagger.ts
+├── swagger.ts               # OpenAPI document and Swagger UI
+├── openapi.ts               # writes openapi.json without a database (`npm run openapi`)
 ├── config/env.schema.ts     # every environment variable, validated at startup
 ├── common/
 │   ├── database/            # BaseEntity, BaseRepository, snake_case naming, Postgres errors
+│   ├── http/                # Problem Details filter, validation pipe, request id
 │   └── crud/                # BaseCrudService, CrudController(), query/response schemas, ETags
 ├── database/
 │   ├── database.module.ts   # TypeOrmModule for the app
@@ -132,7 +135,60 @@ Every route answers 401 without a valid token and 403 without a required role.
   violation is a 409.
 - Optimistic concurrency: the `ETag` is the row `version`. Send it back in `If-Match`;
   if someone changed the row in between, the write answers 412.
-- Error body: `{ statusCode, message, error }` (Nest's default).
+- Errors are Problem Details (see below).
+
+## Errors
+
+Every error answers `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)),
+documented in OpenAPI as the `Problem` schema:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "The request is not valid",
+  "instance": "/api/rules",
+  "code": "validation_failed",
+  "requestId": "6f0c…",
+  "errors": [{ "location": "body", "field": "localPorts", "message": "…" }]
+}
+```
+
+- `code` is stable and meant for clients; `detail` is for people. Default codes follow the
+  status (`bad_request`, `unauthorized`, `forbidden`, `not_found`, `conflict`,
+  `precondition_failed`, `payload_too_large`, `internal_error`, …). Domain codes:
+  `validation_failed` (400, with `errors`), `version_mismatch` (412), `duplicate` and
+  `in_use` (409), `not_owner` (403), `rule_not_found` and `address_scope_any` (422).
+- `errors` lists field problems with their `location` (`body`, `query`, `path`, `header`).
+- `requestId` echoes the `X-Request-Id` header, which every response carries. A client
+  may send its own (`[\w.-]{1,128}`); otherwise the API makes one. Server logs carry it.
+- 5xx answers never expose internals: the detail is generic and the error is logged.
+- Throwing: use Nest's `HttpException` subclasses. Give a domain code with
+  `problemBody(code, detail)` (`src/common/http/problem.ts`); throw
+  `RequestValidationException` for field problems found after the schema check.
+  Document error statuses on a route with `@ApiProblemResponses(...)`.
+
+## Security
+
+- Security headers through helmet (CSP, `X-Content-Type-Options`, `X-Frame-Options`, …);
+  no `X-Powered-By`. Express's automatic ETag is off; only single resources carry
+  their version as `ETag`.
+- JSON bodies are limited to 100 kB (413 beyond).
+- CORS is off unless `FIRE_API_CORS_ORIGINS` lists origins.
+- Unknown body fields are rejected (no mass assignment); sort fields are whitelisted;
+  searches use bound parameters with escaped `LIKE` wildcards.
+
+## OpenAPI document and web client
+
+```bash
+npm run openapi
+```
+
+Builds the app and writes `openapi.json` without a database. `fire-web` generates its API
+client from it (`npm run api:generate` in `../web`). Commit both after any change to routes
+or schemas. Every operation has an `operationId` and every schema a component name
+(`.meta({ id })`), so the generated names stay stable.
 
 ## Entities
 
@@ -251,13 +307,18 @@ database and call every CRUD route over HTTP with tokens from a fake Keycloak (r
 verification). They need the PostgreSQL server of `.env`, whose user may create databases,
 and use database `FIRE_E2E_DB_NAME` (default `fire_e2e`), **which they wipe**.
 
+Besides the CRUD suites, `test/errors.e2e-spec.ts` checks the Problem Details contract and
+`test/security.e2e-spec.ts` the security behaviour: forged, expired and misdirected tokens,
+every route of `openapi.json` closed to anonymous callers, roles and ownership, mass
+assignment, injection in search and sort, and the security headers.
+
 ## Keycloak setup expected by the API
 
 In realm `fire`:
 
 - Client `fire-api`: represents this API. Its client roles are read as the caller's roles,
   together with the realm roles. Roles used: `rule-admin`, `ip-register`.
-- Frontend clients (and `fire-swagger` for Swagger UI): public clients with
+- Frontend clients (`fire-web`, and `fire-swagger` for Swagger UI): public clients with
   authorization code + PKCE, plus an **audience mapper** that adds `fire-api` to the
   access token's `aud`. Without it the API answers 401.
 - `FIRE_AUTH_ISSUER` must equal the `iss` claim, i.e. the realm URL as browsers see it

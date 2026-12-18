@@ -33,7 +33,11 @@ test.describe('Security', () => {
     await expect.poll(() => token).not.toBe('');
 
     const storage = await page.evaluate(() =>
-      JSON.stringify({ ...localStorage, ...sessionStorage }),
+      [localStorage, sessionStorage]
+        .flatMap((store) =>
+          Object.keys(store).map((key) => `${key}=${store.getItem(key)}`),
+        )
+        .join('\n'),
     );
     expect(storage).not.toContain(token);
     expect(storage).not.toContain('refresh_token');
@@ -44,7 +48,7 @@ test.describe('Security', () => {
   test('renders user-supplied text as text (no stored XSS)', async ({
     page,
   }) => {
-    const payload = `<img src=x onerror="window.__xss=1"> ${Date.now()}`;
+    const payload = `<img src=x onerror="window.xssFired=1"> ${Date.now()}`;
     await signIn(page, users.admin);
     await createRule(page, { name: payload });
     await expect(
@@ -53,7 +57,7 @@ test.describe('Security', () => {
     await page.goto(`/rules?search=${encodeURIComponent(payload)}`);
     await expect(page.getByRole('link', { name: payload })).toBeVisible();
     expect(
-      await page.evaluate(() => (window as { __xss?: number }).__xss),
+      await page.evaluate(() => (window as { xssFired?: number }).xssFired),
     ).toBeUndefined();
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
   });
@@ -61,13 +65,13 @@ test.describe('Security', () => {
   test('ignores script in the URL', async ({ page }) => {
     await signIn(page, users.viewer);
     await page.goto(
-      '/rules?search=%3Cscript%3Ewindow.__xss%3D1%3C%2Fscript%3E',
+      '/rules?search=%3Cscript%3Ewindow.xssFired%3D1%3C%2Fscript%3E',
     );
     await expect(
       page.getByRole('textbox', { name: 'Search by name' }),
-    ).toHaveValue('<script>window.__xss=1</script>');
+    ).toHaveValue('<script>window.xssFired=1</script>');
     expect(
-      await page.evaluate(() => (window as { __xss?: number }).__xss),
+      await page.evaluate(() => (window as { xssFired?: number }).xssFired),
     ).toBeUndefined();
   });
 
@@ -105,5 +109,45 @@ test.describe('Security', () => {
     await expect(
       page.getByRole('heading', { name: 'Sign in to fire (test)' }),
     ).toBeVisible();
+  });
+
+  test('runs under the Content Security Policy without violations', async ({
+    page,
+  }) => {
+    const violations: string[] = [];
+    page.on('console', (message) => {
+      if (/Content Security Policy/i.test(message.text()))
+        violations.push(message.text());
+    });
+    await signIn(page, users.admin);
+    await createRule(page, { name: `CSP ${Date.now()}`, remoteSpecific: true });
+    await page.getByRole('link', { name: 'IP addresses' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'IP addresses' }),
+    ).toBeVisible();
+    expect(violations).toEqual([]);
+  });
+
+  test('serves the app with security headers', async ({ request }) => {
+    test.skip(
+      !process.env.E2E_EXTERNAL_WEB,
+      'Only the nginx of the Docker image sets them',
+    );
+    for (const path of ['/', '/rules/some/deep/link', '/config.js']) {
+      const res = await request.get(path);
+      expect(res.status()).toBe(200);
+      const headers = res.headers();
+      expect(headers['content-security-policy']).toContain(
+        "frame-ancestors 'none'",
+      );
+      expect(headers['content-security-policy']).toContain("script-src 'self'");
+      expect(headers['x-frame-options']).toBe('DENY');
+      expect(headers['x-content-type-options']).toBe('nosniff');
+      expect(headers['referrer-policy']).toBe('no-referrer');
+      expect(headers.server ?? '').not.toMatch(/\d/);
+    }
+    expect((await request.get('/config.js')).headers()['cache-control']).toBe(
+      'no-store',
+    );
   });
 });

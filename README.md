@@ -12,9 +12,10 @@ fire/
 │   ├── compose.yml           #   auth (Keycloak) + auth-db (Postgres)
 │   └── .env.example
 ├── fire/                     # Firewall rule management module
-│   ├── compose.yml           #   fire-api (NestJS) + fire-db (Postgres)
+│   ├── compose.yml           #   fire-web (React) + fire-api (NestJS) + fire-db (Postgres)
 │   ├── .env.example
-│   └── api/                  #   fire-api source code (see fire/api/README.md)
+│   ├── api/                  #   fire-api source code (see fire/api/README.md)
+│   └── web/                  #   fire-web source code (see fire/web/README.md)
 └── infra/                    # Shared infrastructure tools
     └── pgadmin/
         ├── compose.yml
@@ -46,8 +47,11 @@ fire/
 | auth | 41412 |
 | fire-db (localhost only) | 41420 |
 | fire-api | 41421 |
+| fire-web | 41422 |
 
 Each module gets its own block of ten ports: `auth` 4141x, `fire` 4142x.
+The `fire-web` end-to-end tests run their own stack on 41425 (web), 41426 (api) and 41427
+(fake Keycloak).
 
 ## Running
 
@@ -74,6 +78,7 @@ docker compose up -d
 | auth (Keycloak admin) | http://localhost:41412/admin |
 | pgAdmin | http://localhost:41411 |
 | auth-db (Postgres) | `localhost:41410`, db/user `auth` |
+| fire-web | http://localhost:41422 |
 | fire-api (Swagger UI) | http://localhost:41421/docs |
 | fire-db (Postgres) | `localhost:41420`, db/user `fire` |
 
