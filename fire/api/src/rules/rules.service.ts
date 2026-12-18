@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { RequestValidationException } from '../common/http/request-validation.exception.js';
 import { ILike, type FindOptionsWhere } from 'typeorm';
 import {
   BaseCrudService,
@@ -49,9 +50,7 @@ export class RulesService extends BaseCrudService<
       edgeTraversal: input.edgeTraversal ?? current.edgeTraversal,
     });
     if (problems.length > 0) {
-      throw new BadRequestException(
-        problems.map(({ path, message }) => `${path}: ${message}`),
-      );
+      throw new RequestValidationException(problems);
     }
     // Guard on the version that was checked, so a concurrent change can't slip in between.
     return super.update(id, input, expectedVersion ?? current.version);

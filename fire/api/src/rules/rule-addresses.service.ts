@@ -9,6 +9,7 @@ import {
   BaseCrudService,
   toAuditResponse,
 } from '../common/crud/base-crud.service.js';
+import { problemBody } from '../common/http/problem.js';
 import { addressKind } from './firewall-address.js';
 import type { AddressSide, RuleAddress } from './rule-address.entity.js';
 import { RuleAddressRepository } from './rule-address.repository.js';
@@ -92,7 +93,10 @@ export class RuleAddressesService extends BaseCrudService<
     const user = this.auth.requireUser();
     if (!user.roles.includes(RULE_ADMIN) && address.createdBy !== user.id) {
       throw new ForbiddenException(
-        'Only rule admins can change addresses registered by others',
+        problemBody(
+          'not_owner',
+          'Only rule admins can change addresses registered by others',
+        ),
       );
     }
     return address;
@@ -105,12 +109,17 @@ export class RuleAddressesService extends BaseCrudService<
   ): Promise<void> {
     const rule = await this.rules.findById(ruleId);
     if (!rule)
-      throw new UnprocessableEntityException(`Rule ${ruleId} does not exist`);
+      throw new UnprocessableEntityException(
+        problemBody('rule_not_found', `Rule ${ruleId} does not exist`),
+      );
     const mode =
       side === 'local' ? rule.localAddressMode : rule.remoteAddressMode;
     if (mode !== 'specific') {
       throw new UnprocessableEntityException(
-        `The rule's ${side} address scope is "any": set ${side}AddressMode to "specific" first`,
+        problemBody(
+          'address_scope_any',
+          `The rule's ${side} address scope is "any": set ${side}AddressMode to "specific" first`,
+        ),
       );
     }
   }

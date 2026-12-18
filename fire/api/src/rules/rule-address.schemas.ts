@@ -34,13 +34,15 @@ const createObject = z.strictObject({
   address: firewallAddressSchema,
 });
 
-export const createRuleAddressSchema = createObject;
+export const createRuleAddressSchema = createObject.meta({
+  id: 'RuleAddressCreate',
+});
 export type CreateRuleAddress = z.infer<typeof createRuleAddressSchema>;
 
 /** An address stays on its rule: move it by deleting and adding. */
 export const updateRuleAddressSchema = patchSchema(
   createObject.omit({ ruleId: true }),
-);
+).meta({ id: 'RuleAddressUpdate' });
 export type UpdateRuleAddress = z.infer<typeof updateRuleAddressSchema>;
 
 export const ruleAddressResponseSchema = z
@@ -51,7 +53,8 @@ export const ruleAddressResponseSchema = z
     address: z.string(),
     kind: z.enum(['ip', 'subnet', 'range', 'keyword']),
   })
-  .extend(auditResponseSchema.shape);
+  .extend(auditResponseSchema.shape)
+  .meta({ id: 'RuleAddress' });
 export type RuleAddressResponse = z.infer<typeof ruleAddressResponseSchema>;
 
 export const ruleAddressListQuerySchema = listQuerySchema([

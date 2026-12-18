@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   HealthCheck,
   HealthCheckService,
@@ -18,12 +18,14 @@ export class HealthController {
 
   /** Liveness: the process is up. Never touches the database. */
   @Get('health')
+  @ApiOperation({ operationId: 'getLiveness' })
   live() {
     return { status: 'ok' };
   }
 
   /** Readiness: the API can serve requests (the database answers). */
   @Get('ready')
+  @ApiOperation({ operationId: 'getReadiness' })
   @HealthCheck()
   ready() {
     return this.health.check([

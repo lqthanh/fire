@@ -68,11 +68,13 @@ export type ListQuery<F extends string = string> = {
 };
 
 /** A user as shown in responses: id (Keycloak `sub`) plus names from `user_profile`. */
-export const userRefSchema = z.object({
-  id: z.string(),
-  username: z.string().nullable(),
-  displayName: z.string().nullable(),
-});
+export const userRefSchema = z
+  .object({
+    id: z.string(),
+    username: z.string().nullable(),
+    displayName: z.string().nullable(),
+  })
+  .meta({ id: 'UserRef' });
 
 /** Audit fields every resource returns. */
 export const auditResponseSchema = z.object({

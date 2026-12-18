@@ -1,4 +1,4 @@
-import { createSign, generateKeyPairSync } from 'node:crypto';
+import { createSign, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -49,10 +49,13 @@ export class FakeKeycloak {
   }
 
   token(user: TestUser): string {
+    return this.sign(this.claims(user));
+  }
+
+  /** The claims of a Keycloak access token for `user`. */
+  claims(user: TestUser): Record<string, unknown> {
     const now = Math.floor(Date.now() / 1000);
-    const encode = (value: object) =>
-      Buffer.from(JSON.stringify(value)).toString('base64url');
-    const payload = encode({
+    return {
       iss: this.issuer,
       aud: [this.audience, 'account'],
       sub: user.sub,
@@ -64,8 +67,22 @@ export class FakeKeycloak {
       email: `${user.username}@example.com`,
       realm_access: { roles: ['default-roles-fire'] },
       resource_access: { [this.audience]: { roles: user.roles } },
-    });
-    const data = `${encode({ alg: 'RS256', typ: 'JWT', kid: 'test' })}.${payload}`;
-    return `${data}.${createSign('RSA-SHA256').update(data).sign(this.keys.privateKey, 'base64url')}`;
+    };
+  }
+
+  /**
+   * Signs any claims with the realm key, or with `options.key` (a key the
+   * API doesn't trust), to build forged or malformed tokens in tests.
+   */
+  sign(
+    claims: Record<string, unknown>,
+    options: { key?: KeyObject; header?: Record<string, unknown> } = {},
+  ): string {
+    const encode = (value: object) =>
+      Buffer.from(JSON.stringify(value)).toString('base64url');
+    const header = options.header ?? { alg: 'RS256', typ: 'JWT', kid: 'test' };
+    const data = `${encode(header)}.${encode(claims)}`;
+    const key = options.key ?? this.keys.privateKey;
+    return `${data}.${createSign('RSA-SHA256').update(data).sign(key, 'base64url')}`;
   }
 }

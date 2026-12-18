@@ -1,20 +1,27 @@
 import type { INestApplication } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import {
+  DocumentBuilder,
+  SwaggerModule,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
 import type { Env } from './config/env.schema.js';
 
-/** Serves Swagger UI at /docs and the OpenAPI document at /docs-json. */
-export function setupSwagger(
+type SwaggerEnv = Pick<Env, 'FIRE_AUTH_ISSUER' | 'FIRE_AUTH_SWAGGER_CLIENT_ID'>;
+
+/** The OpenAPI document of the API, as served at /docs-json. */
+export function createOpenApiDocument(
   app: INestApplication,
-  env: Pick<Env, 'FIRE_AUTH_ISSUER' | 'FIRE_AUTH_SWAGGER_CLIENT_ID'>,
-): void {
+  env: SwaggerEnv,
+): OpenAPIObject {
   const builder = new DocumentBuilder()
     .setTitle('FIRE API')
-    .setDescription('Firewall rule management API')
+    .setDescription(
+      'Firewall rule management API. Errors are Problem Details (RFC 9457): see the `Problem` schema.',
+    )
     .setVersion('0.0.1')
     .addBearerAuth();
 
-  const clientId = env.FIRE_AUTH_SWAGGER_CLIENT_ID;
-  if (clientId) {
+  if (env.FIRE_AUTH_SWAGGER_CLIENT_ID) {
     // Sign in through the Keycloak login page from Swagger UI.
     const oidc = `${env.FIRE_AUTH_ISSUER}/protocol/openid-connect`;
     builder.addOAuth2({
@@ -28,22 +35,22 @@ export function setupSwagger(
       },
     });
   }
+  return SwaggerModule.createDocument(app, builder.build());
+}
 
-  SwaggerModule.setup(
-    'docs',
-    app,
-    () => SwaggerModule.createDocument(app, builder.build()),
-    {
-      swaggerOptions: {
-        persistAuthorization: true,
-        ...(clientId && {
-          initOAuth: {
-            clientId,
-            usePkceWithAuthorizationCodeGrant: true,
-            scopes: ['openid'],
-          },
-        }),
-      },
+/** Serves Swagger UI at /docs and the OpenAPI document at /docs-json. */
+export function setupSwagger(app: INestApplication, env: SwaggerEnv): void {
+  const clientId = env.FIRE_AUTH_SWAGGER_CLIENT_ID;
+  SwaggerModule.setup('docs', app, () => createOpenApiDocument(app, env), {
+    swaggerOptions: {
+      persistAuthorization: true,
+      ...(clientId && {
+        initOAuth: {
+          clientId,
+          usePkceWithAuthorizationCodeGrant: true,
+          scopes: ['openid'],
+        },
+      }),
     },
-  );
+  });
 }
