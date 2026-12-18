@@ -131,6 +131,21 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
       );
     });
 
+    it('searches by part of the address, wildcards matched literally', async () => {
+      const found = await t
+        .as(users.viewer)
+        .get(`/api/rule-addresses?ruleId=${ruleId}&search=192.168&sort=address`)
+        .expect(200);
+      expect(
+        found.body.items.map((a: { address: string }) => a.address),
+      ).toEqual(['192.168.1.10-192.168.1.20']);
+      const wildcard = await t
+        .as(users.viewer)
+        .get(`/api/rule-addresses?search=${encodeURIComponent('%')}`)
+        .expect(200);
+      expect(wildcard.body.total).toBe(0);
+    });
+
     it('gets one address, or 404', async () => {
       const { body } = await t
         .as(users.viewer)

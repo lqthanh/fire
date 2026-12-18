@@ -517,6 +517,10 @@ export type ListRuleAddressesData = {
          * Comma-separated fields, prefix with "-" for descending. Allowed: address, side, createdOn
          */
         sort?: string;
+        /**
+         * Part of the address
+         */
+        search?: string;
         ruleId?: string;
         side?: 'local' | 'remote';
         /**

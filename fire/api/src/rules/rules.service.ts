@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { escapeLike } from '../common/database/escape-like.js';
 import { RequestValidationException } from '../common/http/request-validation.exception.js';
 import { ILike, type FindOptionsWhere } from 'typeorm';
 import {
@@ -14,9 +15,6 @@ import {
   type RuleResponse,
   type UpdateRule,
 } from './rule.schemas.js';
-
-/** `%` and `_` are wildcards in LIKE: match them literally. */
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 @Injectable()
 export class RulesService extends BaseCrudService<

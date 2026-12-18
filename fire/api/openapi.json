@@ -783,6 +783,18 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Part of the address",
+            "schema": {
+              "description": "Part of the address",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
             "name": "ruleId",
             "required": false,
             "in": "query",

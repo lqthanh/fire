@@ -64,6 +64,13 @@ export const ruleAddressListQuerySchema = listQuerySchema([
   'side',
   'createdOn',
 ]).extend({
+  search: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .meta({ description: 'Part of the address' }),
   ruleId: z.uuid().optional(),
   side: z.enum(ADDRESS_SIDES).optional(),
   mine: booleanQuerySchema

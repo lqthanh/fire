@@ -29,8 +29,11 @@ test.describe('IP addresses', () => {
     await remote.getByRole('button', { name: 'Add' }).click();
     const dialog = page.getByRole('dialog');
     await dialog
-      .getByRole('textbox', { name: 'Address' })
+      .getByRole('textbox', { name: 'Addresses' })
       .fill('10.20.0.0/255.255.0.0');
+    await expect(
+      dialog.getByRole('region', { name: 'Address preview' }),
+    ).toContainText('10.20.0.0/16');
     await dialog.getByRole('button', { name: 'Add' }).click();
     // Stored in canonical form, with its kind.
     await expect(remote.getByText('10.20.0.0/16')).toBeVisible();
@@ -61,7 +64,8 @@ test.describe('IP addresses', () => {
       .getByRole('button', { name: 'Add' })
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('textbox', { name: 'Address' }).fill('300.1.1.1');
+    await dialog.getByRole('textbox', { name: 'Addresses' }).fill('300.1.1.1');
+    await expect(dialog.getByText('Invalid address "300.1.1.1"')).toBeVisible();
     await dialog.getByRole('button', { name: 'Add' }).click();
     await expect(dialog.locator('.mantine-InputWrapper-error')).toBeVisible();
     await expect(dialog).toBeVisible();
@@ -75,7 +79,7 @@ test.describe('IP addresses', () => {
     await remote.getByRole('button', { name: 'Add' }).click();
     await page
       .getByRole('dialog')
-      .getByRole('textbox', { name: 'Address' })
+      .getByRole('textbox', { name: 'Addresses' })
       .fill('198.51.100.20');
     await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
     await expect(remote.getByText('198.51.100.20')).toBeVisible();
@@ -99,7 +103,7 @@ test.describe('IP addresses', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox', { name: 'Rule' }).fill(ruleName);
     await page.getByRole('option', { name: ruleName }).click();
-    await dialog.getByRole('textbox', { name: 'Address' }).fill('DNS');
+    await dialog.getByRole('textbox', { name: 'Addresses' }).fill('DNS');
     await dialog.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByText('Address added')).toBeVisible();
 
@@ -109,5 +113,52 @@ test.describe('IP addresses', () => {
     await expect(row).toContainText('DNS');
     await expect(row).toContainText('Keyword');
     await expect(row).toContainText('Rob Registrar');
+  });
+
+  test('a registrar adds several addresses at once, then finds them by search', async ({
+    page,
+  }) => {
+    await signIn(page, users.registrar, `/rules/${ruleId}`);
+    const remote = page.getByRole('region', { name: 'Remote IP addresses' });
+    await remote.getByRole('button', { name: 'Add' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog
+      .getByRole('textbox', { name: 'Addresses' })
+      .fill('172.31.5.1\n172.31.6.0/24, 172.31.7.1-172.31.7.9');
+    await dialog.getByRole('button', { name: 'Add 3 addresses' }).click();
+    await expect(page.getByText('3 addresses added')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    for (const address of [
+      '172.31.5.1',
+      '172.31.6.0/24',
+      '172.31.7.1-172.31.7.9',
+    ]) {
+      await expect(remote.getByText(address)).toBeVisible();
+    }
+
+    // The same address again, written differently: the API refuses only that one.
+    await remote.getByRole('button', { name: 'Add' }).click();
+    await dialog
+      .getByRole('textbox', { name: 'Addresses' })
+      .fill('172.31.5.1/32, 172.31.8.1');
+    await dialog.getByRole('button', { name: 'Add 2 addresses' }).click();
+    await expect(dialog.getByText('Not added')).toBeVisible();
+    await expect(
+      dialog.getByRole('textbox', { name: 'Addresses' }),
+    ).toHaveValue('172.31.5.1');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(remote.getByText('172.31.8.1')).toBeVisible();
+
+    await page.getByRole('link', { name: 'IP addresses' }).click();
+    await page
+      .getByRole('textbox', { name: 'Search addresses' })
+      .fill('172.31.7');
+    await expect(page).toHaveURL(/search=172\.31\.7/);
+    await expect(
+      page.getByRole('row').filter({ hasText: ruleName }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole('row').filter({ hasText: ruleName }),
+    ).toContainText('172.31.7.1-172.31.7.9');
   });
 });

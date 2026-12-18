@@ -1,4 +1,6 @@
 import {
+  Alert,
+  Badge,
   Button,
   Group,
   Modal,
@@ -6,20 +8,31 @@ import {
   Select,
   Stack,
   Text,
+  Textarea,
   TextInput,
 } from '@mantine/core';
-import { useForm } from '@mantine/form';
+import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { notifications } from '@mantine/notifications';
+import { IconAlertCircle, IconCheck } from '@tabler/icons-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import type { RuleAddress } from '../../api/generated';
+import { errorMessage, isApiError } from '../../api/api-error';
+import { createRuleAddress, type RuleAddress } from '../../api/generated';
 import {
-  createRuleAddressMutation,
   listRulesOptions,
   updateRuleAddressMutation,
 } from '../../api/generated/@tanstack/react-query.gen';
 import { useApiMutation } from '../../lib/use-api-mutation';
+import { KIND_LABELS } from './address-actions';
+import {
+  addressError,
+  addressListError,
+  parseAddressList,
+  type AddressEntry,
+} from './address-list';
 import { invalidateAddresses } from './address-queries';
+import { parseFirewallAddress } from './firewall-address';
 
 type Side = RuleAddress['side'];
 
@@ -36,12 +49,6 @@ interface AddressFormModalProps {
   defaultSide?: Side;
 }
 
-interface AddressFormValues {
-  ruleId: string;
-  side: Side;
-  address: string;
-}
-
 export function AddressFormModal({
   opened,
   onClose,
@@ -49,10 +56,15 @@ export function AddressFormModal({
   ruleId,
   defaultSide = 'remote',
 }: AddressFormModalProps) {
+  // While addresses are being sent, the dialog stays open to show the result.
+  const [busy, setBusy] = useState(false);
   return (
     <Modal
       opened={opened}
-      onClose={onClose}
+      onClose={busy ? () => undefined : onClose}
+      closeOnEscape={!busy}
+      closeOnClickOutside={!busy}
+      withCloseButton={!busy}
       title={address ? 'Edit IP address' : 'Add IP address'}
     >
       {/* Mounted only while open: every opening starts from fresh values. */}
@@ -61,6 +73,7 @@ export function AddressFormModal({
           address={address}
           ruleId={ruleId}
           defaultSide={defaultSide}
+          onBusyChange={setBusy}
           onDone={onClose}
         />
       )}
@@ -72,95 +85,120 @@ function AddressForm({
   address,
   ruleId,
   defaultSide,
+  onBusyChange,
   onDone,
 }: {
   address?: RuleAddress;
   ruleId?: string;
   defaultSide: Side;
+  onBusyChange: (busy: boolean) => void;
+  onDone: () => void;
+}) {
+  return address ? (
+    <EditAddressForm address={address} onDone={onDone} />
+  ) : (
+    <AddAddressesForm
+      ruleId={ruleId}
+      defaultSide={defaultSide}
+      onBusyChange={onBusyChange}
+      onDone={onDone}
+    />
+  );
+}
+
+function SideInput(
+  props: ReturnType<UseFormReturnType<{ side: Side }>['getInputProps']>,
+) {
+  return (
+    <div>
+      <Text size="sm" fw={500} mb={4}>
+        Side
+      </Text>
+      <SegmentedControl
+        data={[
+          { value: 'remote', label: 'Remote IP address' },
+          { value: 'local', label: 'Local IP address' },
+        ]}
+        {...props}
+      />
+    </div>
+  );
+}
+
+function FormButtons({
+  label,
+  loading,
+  onCancel,
+}: {
+  label: string;
+  loading: boolean;
+  onCancel: () => void;
+}) {
+  return (
+    <Group justify="flex-end">
+      <Button variant="default" onClick={onCancel} disabled={loading}>
+        Cancel
+      </Button>
+      <Button type="submit" loading={loading}>
+        {label}
+      </Button>
+    </Group>
+  );
+}
+
+interface EditValues {
+  side: Side;
+  address: string;
+}
+
+function EditAddressForm({
+  address,
+  onDone,
+}: {
+  address: RuleAddress;
   onDone: () => void;
 }) {
   const queryClient = useQueryClient();
-  const form = useForm<AddressFormValues>({
+  const form = useForm<EditValues>({
     mode: 'controlled',
-    initialValues: {
-      ruleId: address?.ruleId ?? ruleId ?? '',
-      side: address?.side ?? defaultSide,
-      address: address?.address ?? '',
-    },
-    validate: {
-      ruleId: (value) => (value ? null : 'Choose a rule'),
-      address: (value) =>
-        !value.trim()
-          ? 'Address is required'
-          : value.length > 100
-            ? 'At most 100 characters'
-            : null,
-    },
+    initialValues: { side: address.side, address: address.address },
+    validate: { address: addressError },
   });
   const done = () => {
     void invalidateAddresses(queryClient);
     onDone();
   };
-  const create = useApiMutation(createRuleAddressMutation(), {
-    form,
-    success: 'Address added',
-  });
   const update = useApiMutation(updateRuleAddressMutation(), {
     form,
     success: 'Address saved',
     onVersionConflict: done,
   });
 
-  function submit(values: AddressFormValues) {
-    const text = values.address.trim();
-    if (address) {
-      const body = {
-        ...(values.side !== address.side && { side: values.side }),
-        ...(text !== address.address && { address: text }),
-      };
-      if (Object.keys(body).length === 0) {
-        onDone();
-        return;
-      }
-      update.mutate(
-        {
-          path: { id: address.id },
-          body,
-          headers: { 'If-Match': `"${address.version}"` },
-        },
-        { onSuccess: done },
-      );
-    } else {
-      create.mutate(
-        { body: { ruleId: values.ruleId, side: values.side, address: text } },
-        { onSuccess: done },
-      );
+  function submit(values: EditValues) {
+    const text = parseFirewallAddress(values.address).value;
+    const body = {
+      ...(values.side !== address.side && { side: values.side }),
+      ...(text !== address.address && { address: text }),
+    };
+    if (Object.keys(body).length === 0) {
+      onDone();
+      return;
     }
+    update.mutate(
+      {
+        path: { id: address.id },
+        body,
+        headers: { 'If-Match': `"${address.version}"` },
+      },
+      { onSuccess: done },
+    );
   }
 
+  const value = form.getValues().address;
   return (
     <form onSubmit={form.onSubmit(submit)} noValidate>
       <Stack>
-        {!address && !ruleId && (
-          <RulePicker
-            value={form.getValues().ruleId}
-            onChange={(value) => form.setFieldValue('ruleId', value)}
-            error={form.errors.ruleId}
-          />
-        )}
-        <div>
-          <Text size="sm" fw={500} mb={4}>
-            Side
-          </Text>
-          <SegmentedControl
-            data={[
-              { value: 'remote', label: 'Remote IP address' },
-              { value: 'local', label: 'Local IP address' },
-            ]}
-            key={form.key('side')}
-            {...form.getInputProps('side')}
-          />
-        </div>
+        <SideInput key={form.key('side')} {...form.getInputProps('side')} />
         <TextInput
           label="Address"
           description={ADDRESS_HELP}
@@ -171,23 +209,213 @@ function AddressForm({
           key={form.key('address')}
           {...form.getInputProps('address')}
         />
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onDone}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={create.isPending || update.isPending}>
-            {address ? 'Save' : 'Add'}
-          </Button>
-        </Group>
+        {value.trim() && <AddressPreview entries={parseAddressList(value)} />}
+        <FormButtons
+          label="Save"
+          loading={update.isPending}
+          onCancel={onDone}
+        />
       </Stack>
     </form>
   );
 }
 
+interface AddValues {
+  ruleId: string;
+  side: Side;
+  addresses: string;
+}
+
+interface Failure {
+  address: string;
+  message: string;
+}
+
+/** Statuses about one address: the others in the list may still go in. */
+const PER_ADDRESS_STATUSES = new Set([400, 409]);
+
+function AddAddressesForm({
+  ruleId,
+  defaultSide,
+  onBusyChange,
+  onDone,
+}: {
+  ruleId?: string;
+  defaultSide: Side;
+  onBusyChange: (busy: boolean) => void;
+  onDone: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [failures, setFailures] = useState<Failure[]>([]);
+  const form = useForm<AddValues>({
+    mode: 'controlled',
+    initialValues: { ruleId: ruleId ?? '', side: defaultSide, addresses: '' },
+    validate: {
+      ruleId: (value) => (value ? null : 'Choose a rule'),
+      addresses: (value) => addressListError(parseAddressList(value)),
+    },
+  });
+
+  // One request per address, in order: a failure leaves the others alone.
+  const add = useMutation({
+    meta: { handlesErrors: true },
+    mutationFn: async (values: AddValues) => {
+      const entries = parseAddressList(values.addresses).filter(
+        (entry) => entry.ok,
+      );
+      const failed: Failure[] = [];
+      let added = 0;
+      for (const [index, entry] of entries.entries()) {
+        try {
+          await createRuleAddress({
+            body: {
+              ruleId: values.ruleId,
+              side: values.side,
+              address: entry.value,
+            },
+            throwOnError: true,
+          });
+          added++;
+        } catch (error) {
+          failed.push({ address: entry.value, message: errorMessage(error) });
+          if (!isApiError(error) || !PER_ADDRESS_STATUSES.has(error.status)) {
+            // About the rule or the session: the rest would fail the same way.
+            failed.push(
+              ...entries.slice(index + 1).map((rest) => ({
+                address: rest.value,
+                message: 'Not sent',
+              })),
+            );
+            break;
+          }
+        }
+      }
+      return { added, failed };
+    },
+    onSettled: () => onBusyChange(false),
+    onSuccess: ({ added, failed }) => {
+      if (added > 0) void invalidateAddresses(queryClient);
+      if (failed.length === 0) {
+        notifications.show({
+          color: 'green',
+          message: added === 1 ? 'Address added' : `${added} addresses added`,
+        });
+        onDone();
+        return;
+      }
+      if (added > 0) {
+        notifications.show({
+          color: 'yellow',
+          message: `${added} of ${added + failed.length} addresses added`,
+        });
+      }
+      // Keep only what is left to fix.
+      form.setFieldValue(
+        'addresses',
+        failed.map((failure) => failure.address).join('\n'),
+      );
+      setFailures(failed);
+    },
+  });
+
+  const values = form.getValues();
+  const entries = parseAddressList(values.addresses);
+  return (
+    <form
+      onSubmit={form.onSubmit((submitted) => {
+        setFailures([]);
+        onBusyChange(true);
+        add.mutate(submitted);
+      })}
+      noValidate
+    >
+      <Stack>
+        {!ruleId && (
+          <RulePicker
+            label="Rule"
+            withAsterisk
+            value={values.ruleId}
+            onChange={(value) => form.setFieldValue('ruleId', value)}
+            error={form.errors.ruleId}
+          />
+        )}
+        <SideInput key={form.key('side')} {...form.getInputProps('side')} />
+        <Textarea
+          label="Addresses"
+          description={`One per line, or separated by commas. ${ADDRESS_HELP}`}
+          placeholder={'203.0.113.10\n198.51.100.0/24'}
+          withAsterisk
+          data-autofocus
+          autosize
+          minRows={3}
+          maxRows={10}
+          key={form.key('addresses')}
+          {...form.getInputProps('addresses')}
+        />
+        {failures.length > 0 && (
+          <Alert color="red" variant="light" title="Not added">
+            <Stack gap={4}>
+              {failures.map((failure) => (
+                <Text key={failure.address} size="sm">
+                  <Text span ff="monospace" fw={500}>
+                    {failure.address}
+                  </Text>
+                  : {failure.message}
+                </Text>
+              ))}
+            </Stack>
+          </Alert>
+        )}
+        {entries.length > 0 && <AddressPreview entries={entries} />}
+        <FormButtons
+          label={entries.length > 1 ? `Add ${entries.length} addresses` : 'Add'}
+          loading={add.isPending}
+          onCancel={onDone}
+        />
+      </Stack>
+    </form>
+  );
+}
+
+/** How each address will be stored, or why it cannot be. */
+function AddressPreview({ entries }: { entries: AddressEntry[] }) {
+  return (
+    <Stack gap={4} aria-label="Address preview" component="section">
+      {entries.map((entry, index) =>
+        entry.ok ? (
+          <Group key={index} gap="xs" wrap="nowrap">
+            <IconCheck size={14} color="var(--mantine-color-green-6)" />
+            <Badge variant="light" color="gray" size="sm">
+              {KIND_LABELS[entry.kind]}
+            </Badge>
+            <Text size="sm" ff="monospace">
+              {entry.value}
+            </Text>
+            {entry.value !== entry.input && (
+              <Text size="xs" c="dimmed">
+                from {entry.input}
+              </Text>
+            )}
+          </Group>
+        ) : (
+          <Group key={index} gap="xs" wrap="nowrap" align="flex-start">
+            <IconAlertCircle size={14} color="var(--mantine-color-red-6)" />
+            <Text size="sm" c="red">
+              {entry.error}
+            </Text>
+          </Group>
+        ),
+      )}
+    </Stack>
+  );
+}
+
 /** Searchable list of rules, loaded from the API as the user types. */
-function RulePicker(props: {
+export function RulePicker(props: {
   value: string;
   onChange: (value: string) => void;
+  label?: string;
+  withAsterisk?: boolean;
   error?: ReactNode;
 }) {
   const [search, setSearch] = useState('');
@@ -208,9 +436,11 @@ function RulePicker(props: {
   }));
   return (
     <Select
-      label="Rule"
+      label={props.label}
+      aria-label={props.label ? undefined : 'Rule'}
       placeholder="Search rules"
-      withAsterisk
+      withAsterisk={props.withAsterisk}
+      clearable={!props.withAsterisk}
       searchable
       searchValue={search}
       onSearchChange={setSearch}

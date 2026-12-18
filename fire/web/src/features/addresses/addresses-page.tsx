@@ -8,8 +8,10 @@ import {
   Switch,
   Table,
   Text,
+  TextInput,
 } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { useDebouncedCallback } from '@mantine/hooks';
+import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -23,7 +25,7 @@ import { SortableTh, TablePagination } from '../../components/data-table';
 import { PageHeader } from '../../components/page-header';
 import { QueryState } from '../../components/query-state';
 import { AddressActions, KIND_LABELS } from './address-actions';
-import { AddressFormModal } from './address-form-modal';
+import { AddressFormModal, RulePicker } from './address-form-modal';
 import { oneOf } from '../../lib/one-of';
 import type { AddressesSearch } from './addresses-search';
 import { AnchorLink } from '../../components/links';
@@ -40,6 +42,7 @@ export function AddressesPage({ search }: { search: AddressesSearch }) {
         page: search.page,
         limit: search.limit,
         sort: search.sort || '-createdOn',
+        search: search.search,
         side: search.side,
         mine: search.mine ? 'true' : undefined,
         ruleId: search.ruleId,
@@ -50,6 +53,10 @@ export function AddressesPage({ search }: { search: AddressesSearch }) {
   const setSearch = (change: Partial<AddressesSearch>) =>
     void navigate({ search: (prev) => ({ ...prev, page: 1, ...change }) });
   const onSort = (sort: string) => setSearch({ sort: sort || undefined });
+  const setText = useDebouncedCallback(
+    (text: string) => setSearch({ search: text.trim() || undefined }),
+    300,
+  );
 
   return (
     <>
@@ -69,10 +76,23 @@ export function AddressesPage({ search }: { search: AddressesSearch }) {
       />
       <Paper withBorder p="md">
         <Group mb="md">
-          {search.ruleId && (
+          <TextInput
+            aria-label="Search addresses"
+            placeholder="Search addresses"
+            leftSection={<IconSearch size={16} />}
+            defaultValue={search.search ?? ''}
+            onChange={(event) => setText(event.currentTarget.value)}
+            maxLength={100}
+          />
+          {search.ruleId ? (
             <RuleFilterChip
               ruleId={search.ruleId}
               onClear={() => setSearch({ ruleId: undefined })}
+            />
+          ) : (
+            <RulePicker
+              value=""
+              onChange={(ruleId) => setSearch({ ruleId: ruleId || undefined })}
             />
           )}
           <Select
