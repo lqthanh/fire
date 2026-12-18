@@ -1,6 +1,28 @@
-# FIRE module: fire-api (NestJS) + fire-db (Postgres holding firewall rules and IPs).
+# FIRE module: fire-web (React, nginx) + fire-api (NestJS) + fire-db (Postgres
+# holding firewall rules and IPs).
 # Run this module alone: docker compose -f fire/compose.yml up -d
 services:
+  fire-web:
+    build: ./web
+    image: fire-web:${FIRE_WEB_VERSION:-latest}
+    container_name: fire-web
+    restart: unless-stopped
+    environment:
+      # Read by the browser: public URLs. /api is proxied to fire-api.
+      FIRE_WEB_API_URL: ""
+      FIRE_WEB_AUTH_AUTHORITY: ${FIRE_AUTH_ISSUER:-http://localhost:41412/realms/fire}
+      FIRE_WEB_AUTH_CLIENT_ID: ${FIRE_WEB_AUTH_CLIENT_ID:-fire-web}
+    ports:
+      - "${FIRE_WEB_PORT:-41422}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      fire-api:
+        condition: service_healthy
+
   fire-api:
     build: ./api
     image: fire-api:${FIRE_API_VERSION:-latest}

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   auditResponseSchema,
+  booleanQuerySchema,
   listQuerySchema,
   patchSchema,
 } from '../common/crud/crud.schemas.js';
@@ -34,24 +35,28 @@ const createObject = z.strictObject({
   address: firewallAddressSchema,
 });
 
-export const createRuleAddressSchema = createObject;
+export const createRuleAddressSchema = createObject.meta({
+  id: 'RuleAddressCreate',
+});
 export type CreateRuleAddress = z.infer<typeof createRuleAddressSchema>;
 
 /** An address stays on its rule: move it by deleting and adding. */
 export const updateRuleAddressSchema = patchSchema(
   createObject.omit({ ruleId: true }),
-);
+).meta({ id: 'RuleAddressUpdate' });
 export type UpdateRuleAddress = z.infer<typeof updateRuleAddressSchema>;
 
 export const ruleAddressResponseSchema = z
   .object({
     id: z.uuid(),
     ruleId: z.uuid(),
+    ruleDisplayName: z.string().nullable(),
     side: z.enum(ADDRESS_SIDES),
     address: z.string(),
     kind: z.enum(['ip', 'subnet', 'range', 'keyword']),
   })
-  .extend(auditResponseSchema.shape);
+  .extend(auditResponseSchema.shape)
+  .meta({ id: 'RuleAddress' });
 export type RuleAddressResponse = z.infer<typeof ruleAddressResponseSchema>;
 
 export const ruleAddressListQuerySchema = listQuerySchema([
@@ -61,8 +66,7 @@ export const ruleAddressListQuerySchema = listQuerySchema([
 ]).extend({
   ruleId: z.uuid().optional(),
   side: z.enum(ADDRESS_SIDES).optional(),
-  mine: z
-    .stringbool()
+  mine: booleanQuerySchema
     .optional()
     .meta({ description: 'Only addresses registered by the caller' }),
 });

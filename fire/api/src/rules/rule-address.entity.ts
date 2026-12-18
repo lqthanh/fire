@@ -18,7 +18,8 @@ export class RuleAddress extends UuidEntity {
   @Column({ type: 'uuid' })
   ruleId: string;
 
-  @ManyToOne(() => Rule, { onDelete: 'CASCADE', nullable: false })
+  /** Eager: responses show the rule's name next to its id. */
+  @ManyToOne(() => Rule, { onDelete: 'CASCADE', nullable: false, eager: true })
   @JoinColumn({ name: 'rule_id' })
   rule?: Rule;
 

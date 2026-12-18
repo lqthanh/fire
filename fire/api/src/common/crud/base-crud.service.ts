@@ -16,6 +16,7 @@ import {
   PostgresErrorCode,
   postgresErrorCode,
 } from '../database/postgres-errors.js';
+import { problemBody } from '../http/problem.js';
 import type { ListQuery, Page } from './crud.schemas.js';
 
 /** What every resource returns: its id and version (sent as the ETag). */
@@ -145,7 +146,10 @@ export abstract class BaseCrudService<
         throw this.notFound();
       case 'version_mismatch':
         throw new PreconditionFailedException(
-          `${this.resourceName} was changed by someone else: reload it and retry`,
+          problemBody(
+            'version_mismatch',
+            `${this.resourceName} was changed by someone else: reload it and retry`,
+          ),
         );
     }
   }
@@ -157,10 +161,15 @@ export abstract class BaseCrudService<
     } catch (error) {
       switch (postgresErrorCode(error)) {
         case PostgresErrorCode.UniqueViolation:
-          throw new ConflictException(`${this.resourceName} already exists`);
+          throw new ConflictException(
+            problemBody('duplicate', `${this.resourceName} already exists`),
+          );
         case PostgresErrorCode.ForeignKeyViolation:
           throw new ConflictException(
-            `${this.resourceName} references, or is referenced by, other records`,
+            problemBody(
+              'in_use',
+              `${this.resourceName} references, or is referenced by, other records`,
+            ),
           );
         default:
           throw error;

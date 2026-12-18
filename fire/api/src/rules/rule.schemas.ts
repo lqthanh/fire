@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   auditResponseSchema,
+  booleanQuerySchema,
   listQuerySchema,
   patchSchema,
 } from '../common/crud/crud.schemas.js';
@@ -158,14 +159,18 @@ export function ruleProblems(
 
 const createObject = z.strictObject(ruleFields);
 
-export const createRuleSchema = createObject.superRefine((rule, ctx) => {
-  for (const { path, message } of ruleProblems(rule))
-    ctx.addIssue({ code: 'custom', path: [path], message });
-});
+export const createRuleSchema = createObject
+  .superRefine((rule, ctx) => {
+    for (const { path, message } of ruleProblems(rule))
+      ctx.addIssue({ code: 'custom', path: [path], message });
+  })
+  .meta({ id: 'RuleCreate' });
 export type CreateRule = z.infer<typeof createRuleSchema>;
 
 /** Cross-field rules are checked by the service on the merged row. */
-export const updateRuleSchema = patchSchema(createObject);
+export const updateRuleSchema = patchSchema(createObject).meta({
+  id: 'RuleUpdate',
+});
 export type UpdateRule = z.infer<typeof updateRuleSchema>;
 
 export const ruleResponseSchema = z
@@ -188,7 +193,8 @@ export const ruleResponseSchema = z
     interfaceTypes: z.array(z.enum(INTERFACE_TYPES)),
     edgeTraversal: z.enum(EDGE_TRAVERSALS),
   })
-  .extend(auditResponseSchema.shape);
+  .extend(auditResponseSchema.shape)
+  .meta({ id: 'Rule' });
 export type RuleResponse = z.infer<typeof ruleResponseSchema>;
 
 export const ruleListQuerySchema = listQuerySchema([
@@ -208,6 +214,6 @@ export const ruleListQuerySchema = listQuerySchema([
     .meta({ description: 'Part of the display name' }),
   direction: z.enum(DIRECTIONS).optional(),
   action: z.enum(ACTIONS).optional(),
-  enabled: z.stringbool().optional(),
+  enabled: booleanQuerySchema.optional(),
 });
 export type RuleListQuery = z.infer<typeof ruleListQuerySchema>;

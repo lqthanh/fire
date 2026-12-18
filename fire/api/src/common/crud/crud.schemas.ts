@@ -67,12 +67,22 @@ export type ListQuery<F extends string = string> = {
   sort: { field: F; direction: 'ASC' | 'DESC' }[];
 };
 
+/**
+ * A `true` / `false` query parameter. Documented as that enum (not
+ * `z.stringbool()`'s free string), so generated clients type it.
+ */
+export const booleanQuerySchema = z
+  .enum(['true', 'false'])
+  .transform((value) => value === 'true');
+
 /** A user as shown in responses: id (Keycloak `sub`) plus names from `user_profile`. */
-export const userRefSchema = z.object({
-  id: z.string(),
-  username: z.string().nullable(),
-  displayName: z.string().nullable(),
-});
+export const userRefSchema = z
+  .object({
+    id: z.string(),
+    username: z.string().nullable(),
+    displayName: z.string().nullable(),
+  })
+  .meta({ id: 'UserRef' });
 
 /** Audit fields every resource returns. */
 export const auditResponseSchema = z.object({

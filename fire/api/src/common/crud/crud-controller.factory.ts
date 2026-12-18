@@ -14,24 +14,19 @@ import {
 } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import {
-  ApiBadRequestResponse,
   ApiBearerAuth,
-  ApiConflictResponse,
   ApiCreatedResponse,
-  ApiForbiddenResponse,
   ApiHeader,
   ApiNoContentResponse,
-  ApiNotFoundResponse,
   ApiOAuth2,
   ApiOkResponse,
   ApiOperation,
-  ApiPreconditionFailedResponse,
-  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
 import { RolePolicy } from '../../auth/role.policy.js';
 import type { EntityId } from '../database/base.entity.js';
+import { ApiProblemResponses } from '../http/api-problem-responses.decorator.js';
 import type { BaseCrudService, ResourceResponse } from './base-crud.service.js';
 import {
   pageResponseSchema,
@@ -51,6 +46,11 @@ export interface CrudControllerOptions<
 > {
   /** Singular name for docs: "rule". */
   name: string;
+  /**
+   * Plural name, used in operation ids (`listRules`); defaults to `name`
+   * plus "s" (or "es" after an "s").
+   */
+  pluralName?: string;
   idSchema: z.ZodType<TId, unknown>;
   createSchema: z.ZodType<TCreate, unknown>;
   updateSchema: z.ZodType<TUpdate, unknown>;
@@ -107,7 +107,9 @@ export interface CrudControllerHost<
  * | `DELETE /:id` (optional `If-Match`) | 204 | 404, 409, 412 |
  *
  * Every route also answers 401 without a valid token and 403 without the
- * required role. Use it with the resource's path and service:
+ * required role. Errors are Problem Details (`common/http/problem.ts`).
+ * Operation ids are `listRules`, `getRule`, `createRule`, `updateRule` and
+ * `deleteRule` (from `name`), which name the generated client functions. Use it with the resource's path and service:
  *
  * ```ts
  * @ApiTags('rules')
@@ -139,6 +141,13 @@ export function CrudController<
     listQuerySchema,
   } = options;
   const roles = (operation: CrudOperation) => options.roles?.[operation] ?? [];
+  const one = pascalCase(name);
+  const many = pascalCase(
+    options.pluralName ?? (name.endsWith('s') ? `${name}es` : `${name}s`),
+  );
+  const pageSchema = pageResponseSchema(responseSchema).meta({
+    id: `${one}Page`,
+  });
   const ifMatchHeader = ApiHeader({
     name: 'If-Match',
     required: false,
@@ -148,8 +157,7 @@ export function CrudController<
 
   @ApiBearerAuth()
   @ApiOAuth2([])
-  @ApiUnauthorizedResponse({ description: 'Missing or invalid access token.' })
-  @ApiForbiddenResponse({ description: 'The caller lacks the required role.' })
+  @ApiProblemResponses(401, 403, 500)
   class CrudControllerBase implements CrudControllerHost<
     TId,
     TCreate,
@@ -163,11 +171,12 @@ export function CrudController<
 
     @Get()
     @Can(RolePolicy, 'hasAnyRole', () => [roles('list')])
-    @ApiOperation({ summary: `List ${name} resources` })
-    @ApiOkResponse({ standardSchema: pageResponseSchema(responseSchema) })
-    @ApiBadRequestResponse({
-      description: 'Invalid paging, sorting or filter parameters.',
+    @ApiOperation({
+      summary: `List ${name} resources`,
+      operationId: `list${many}`,
     })
+    @ApiOkResponse({ standardSchema: pageSchema })
+    @ApiProblemResponses(400)
     list(
       @Query({ schema: listQuerySchema }) query: TQuery,
     ): Promise<Page<TResponse>> {
@@ -176,9 +185,9 @@ export function CrudController<
 
     @Get(':id')
     @Can(RolePolicy, 'hasAnyRole', () => [roles('read')])
-    @ApiOperation({ summary: `Get one ${name}` })
+    @ApiOperation({ summary: `Get one ${name}`, operationId: `get${one}` })
     @ApiOkResponse({ standardSchema: responseSchema })
-    @ApiNotFoundResponse()
+    @ApiProblemResponses(400, 404)
     async findOne(
       @Param('id', { schema: idSchema }) id: TId,
       @Res({ passthrough: true }) res: Response,
@@ -190,10 +199,9 @@ export function CrudController<
 
     @Post()
     @Can(RolePolicy, 'hasAnyRole', () => [roles('create')])
-    @ApiOperation({ summary: `Create a ${name}` })
+    @ApiOperation({ summary: `Create a ${name}`, operationId: `create${one}` })
     @ApiCreatedResponse({ standardSchema: responseSchema })
-    @ApiBadRequestResponse()
-    @ApiConflictResponse()
+    @ApiProblemResponses(400, 409, 422)
     async create(
       @Body({ schema: createSchema }) body: TCreate,
       @Req() req: Request,
@@ -208,13 +216,13 @@ export function CrudController<
 
     @Patch(':id')
     @Can(RolePolicy, 'hasAnyRole', () => [roles('update')])
-    @ApiOperation({ summary: `Update part of a ${name}` })
+    @ApiOperation({
+      summary: `Update part of a ${name}`,
+      operationId: `update${one}`,
+    })
     @ifMatchHeader
     @ApiOkResponse({ standardSchema: responseSchema })
-    @ApiBadRequestResponse()
-    @ApiNotFoundResponse()
-    @ApiConflictResponse()
-    @ApiPreconditionFailedResponse()
+    @ApiProblemResponses(400, 404, 409, 412, 422)
     async update(
       @Param('id', { schema: idSchema }) id: TId,
       @Body({ schema: updateSchema }) body: TUpdate,
@@ -233,12 +241,10 @@ export function CrudController<
     @Delete(':id')
     @HttpCode(204)
     @Can(RolePolicy, 'hasAnyRole', () => [roles('delete')])
-    @ApiOperation({ summary: `Delete a ${name}` })
+    @ApiOperation({ summary: `Delete a ${name}`, operationId: `delete${one}` })
     @ifMatchHeader
     @ApiNoContentResponse()
-    @ApiNotFoundResponse()
-    @ApiConflictResponse()
-    @ApiPreconditionFailedResponse()
+    @ApiProblemResponses(400, 404, 409, 412)
     remove(
       @Param('id', { schema: idSchema }) id: TId,
       @Headers('if-match') ifMatch: string | undefined,
@@ -248,4 +254,13 @@ export function CrudController<
   }
 
   return CrudControllerBase;
+}
+
+/** "rule address" -> "RuleAddress". */
+function pascalCase(words: string): string {
+  return words
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join('');
 }

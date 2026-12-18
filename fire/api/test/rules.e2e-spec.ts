@@ -141,7 +141,8 @@ describe('Rules API (/api/rules)', () => {
         .post('/api/rules')
         .send(body)
         .expect(400);
-      expect(res.body.message.length).toBeGreaterThan(0);
+      expect(res.body.code).toBe('validation_failed');
+      expect(res.body.errors.length).toBeGreaterThan(0);
     });
 
     it('answers 409 for a duplicate display name', async () => {
@@ -291,9 +292,11 @@ describe('Rules API (/api/rules)', () => {
         .patch(`/api/rules/${id}`)
         .send({ protocol: 'icmpv4' })
         .expect(400);
-      expect(res.body.message).toEqual(
-        expect.arrayContaining([expect.stringContaining('localPorts')]),
-      );
+      expect(res.body.errors).toContainEqual({
+        location: 'body',
+        field: 'localPorts',
+        message: 'Ports require protocol tcp or udp',
+      });
       await t
         .as(users.admin)
         .patch(`/api/rules/${id}`)
