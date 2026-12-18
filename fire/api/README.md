@@ -75,7 +75,7 @@ Columns follow the tabs of the rule's Properties dialog. Empty lists mean "any".
 | General | `display_name` (unique), `description`, `enabled`, `action` (`allow` / `block`) | `-DisplayName`, `-Description`, `-Enabled`, `-Action` |
 | (new) | `direction` (`inbound` / `outbound`) | `-Direction` |
 | Programs and Services | none: every rule applies to all programs and services | no `-Program`, no `-Service` |
-| Protocols and Ports | `protocol`, `local_ports`, `remote_ports`, `icmp_types` | `-Protocol`, `-LocalPort`, `-RemotePort`, `-IcmpType` |
+| Protocols and Ports | `protocol` (`tcp` / `udp`), `local_ports`, `remote_ports` | `-Protocol`, `-LocalPort`, `-RemotePort` |
 | Scope | `local_address_mode`, `remote_address_mode` (`any` / `specific`) + `rule_address` rows | `-LocalAddress`, `-RemoteAddress` |
 | Advanced | `profiles`, `interface_types`, `edge_traversal` | `-Profile`, `-InterfaceType`, `-EdgeTraversalPolicy` |
 
@@ -83,9 +83,14 @@ The Programs and Services tab is left out on purpose: a program path typed on th
 checked against the target machine, and free text passed to the command is an injection risk.
 The API rejects `program` and `service` in a body (400, unknown field).
 
-Checked as Windows does: ports need `tcp` or `udp`, ICMP types need `icmpv4` or `icmpv6`,
-edge traversal other than `block` needs `inbound`. Values are normalized (`17` -> `udp`,
-`0053` -> `53`, duplicates removed).
+Rules are TCP or UDP only (required, no default): FIRE opens ports for web apps and game
+servers, and those are the only protocols with ports. Any, ICMP and protocol numbers are left
+out; the ICMP that networking needs (ping, path MTU discovery, IPv6 neighbor discovery) is
+already allowed by Windows' built-in Core Networking rules. A CHECK constraint keeps other
+values out of the table.
+
+Checked as Windows does: edge traversal other than `block` needs `inbound`. Ports are
+normalized (`0053` -> `53`, duplicates removed).
 
 ### `rule_address`: one address of a rule's Scope tab
 

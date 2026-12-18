@@ -1,5 +1,4 @@
 import {
-  Autocomplete,
   Button,
   Checkbox,
   Group,
@@ -21,11 +20,9 @@ import {
   ACTION_OPTIONS,
   DIRECTION_OPTIONS,
   EDGE_TRAVERSAL_OPTIONS,
-  ICMP_PROTOCOLS,
   INTERFACE_TYPE_OPTIONS,
   LOCAL_PORT_KEYWORDS,
   NEW_RULE,
-  PORT_PROTOCOLS,
   PROFILE_OPTIONS,
   PROTOCOL_OPTIONS,
 } from './rule-options';
@@ -77,47 +74,19 @@ export function portError(
   return null;
 }
 
-/** Same rules as the API: "type" or "type:code", each 0-255. */
-export function icmpTypeError(types: string[]): string | null {
-  if (types.length > MAX_LIST_ITEMS) {
-    return `At most ${MAX_LIST_ITEMS} ICMP types`;
-  }
-  for (const raw of types) {
-    const value = raw.trim();
-    if (!/^\d{1,3}(:\d{1,3})?$/.test(value)) {
-      return `Invalid ICMP type "${value}": expected "type" or "type:code"`;
-    }
-    if (value.split(':').some((n) => Number(n) > 255)) {
-      return `Invalid ICMP type "${value}": values must be 0-255`;
-    }
-  }
-  return null;
-}
-
 /**
  * Client-side checks for quick feedback; the API runs the same rules and its
  * field errors land on the same inputs.
  */
 export function validateRule(values: RuleFormValues) {
-  const portsAllowed = PORT_PROTOCOLS.includes(values.protocol);
   return {
     displayName: !values.displayName.trim()
       ? 'Name is required'
       : values.displayName.length > 255
         ? 'At most 255 characters'
         : null,
-    localPorts:
-      values.localPorts.length > 0 && !portsAllowed
-        ? 'Ports require protocol TCP or UDP'
-        : portError(values.localPorts, true),
-    remotePorts:
-      values.remotePorts.length > 0 && !portsAllowed
-        ? 'Ports require protocol TCP or UDP'
-        : portError(values.remotePorts, false),
-    icmpTypes:
-      values.icmpTypes.length > 0 && !ICMP_PROTOCOLS.includes(values.protocol)
-        ? 'ICMP types require protocol ICMPv4 or ICMPv6'
-        : icmpTypeError(values.icmpTypes),
+    localPorts: portError(values.localPorts, true),
+    remotePorts: portError(values.remotePorts, false),
     edgeTraversal:
       values.edgeTraversal !== 'block' && values.direction !== 'inbound'
         ? 'Edge traversal applies to inbound rules only'
@@ -143,7 +112,6 @@ const FIELD_TABS: Record<string, string> = {
   protocol: 'protocols',
   localPorts: 'protocols',
   remotePorts: 'protocols',
-  icmpTypes: 'protocols',
   localAddressMode: 'scope',
   remoteAddressMode: 'scope',
   profiles: 'advanced',
@@ -168,8 +136,6 @@ export function RuleForm({
   submitLabel,
 }: RuleFormProps) {
   const values = form.getValues();
-  const portsAllowed = PORT_PROTOCOLS.includes(values.protocol);
-  const icmpAllowed = ICMP_PROTOCOLS.includes(values.protocol);
   const errorTabs = new Set(
     Object.keys(form.errors).map((field) => FIELD_TABS[field]),
   );
@@ -265,18 +231,24 @@ export function RuleForm({
 
           <Tabs.Panel value="protocols">
             <Stack>
-              <Autocomplete
-                label="Protocol type"
-                description="any, tcp, udp, icmpv4, icmpv6 or a protocol number from 0 to 255"
-                data={PROTOCOL_OPTIONS.map((option) => option.value)}
-                key={form.key('protocol')}
-                {...form.getInputProps('protocol')}
-              />
+              <div>
+                <Text size="sm" fw={500} id="rule-protocol-label">
+                  Protocol type
+                </Text>
+                <Text size="xs" c="dimmed" mb={4}>
+                  FIRE manages TCP and UDP rules only.
+                </Text>
+                <SegmentedControl
+                  aria-labelledby="rule-protocol-label"
+                  data={PROTOCOL_OPTIONS}
+                  key={form.key('protocol')}
+                  {...form.getInputProps('protocol')}
+                />
+              </div>
               <TagsInput
                 label="Local ports"
                 description={`Ports (80), ranges (5000-5010) or ${LOCAL_PORT_KEYWORDS.join(', ')}. Empty: all ports`}
                 data={LOCAL_PORT_KEYWORDS}
-                disabled={!portsAllowed && values.localPorts.length === 0}
                 splitChars={[',', ' ']}
                 clearable
                 key={form.key('localPorts')}
@@ -285,20 +257,10 @@ export function RuleForm({
               <TagsInput
                 label="Remote ports"
                 description="Ports (443) or ranges (1024-65535). Empty: all ports"
-                disabled={!portsAllowed && values.remotePorts.length === 0}
                 splitChars={[',', ' ']}
                 clearable
                 key={form.key('remotePorts')}
                 {...form.getInputProps('remotePorts')}
-              />
-              <TagsInput
-                label="ICMP types"
-                description='A type ("8") or type:code ("3:4"). Empty: all types'
-                disabled={!icmpAllowed && values.icmpTypes.length === 0}
-                splitChars={[',', ' ']}
-                clearable
-                key={form.key('icmpTypes')}
-                {...form.getInputProps('icmpTypes')}
               />
             </Stack>
           </Tabs.Panel>

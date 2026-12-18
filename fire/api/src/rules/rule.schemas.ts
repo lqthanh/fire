@@ -12,16 +12,8 @@ import {
   EDGE_TRAVERSALS,
   INTERFACE_TYPES,
   PROFILES,
+  PROTOCOLS,
 } from './rule.entity.js';
-
-const PROTOCOL_NAMES: Record<string, string> = {
-  '1': 'icmpv4',
-  '6': 'tcp',
-  '17': 'udp',
-  '58': 'icmpv6',
-};
-const PORT_PROTOCOLS = ['tcp', 'udp'];
-const ICMP_PROTOCOLS = ['icmpv4', 'icmpv6'];
 
 /** Local port keywords of the Windows "Local port" list, canonical spelling. */
 export const LOCAL_PORT_KEYWORDS = [
@@ -35,24 +27,6 @@ export const LOCAL_PORT_KEYWORDS = [
 const localPortKeywords = new Map(
   LOCAL_PORT_KEYWORDS.map((k) => [k.toLowerCase(), k]),
 );
-
-/** `any`, a name, or a number; well-known numbers become names (6 -> tcp). */
-const protocolSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .transform((value, ctx) => {
-    if (['any', 'tcp', 'udp', 'icmpv4', 'icmpv6'].includes(value)) return value;
-    if (/^\d{1,3}$/.test(value) && Number(value) <= 255) {
-      const number = String(Number(value));
-      return PROTOCOL_NAMES[number] ?? number;
-    }
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Expected any, tcp, udp, icmpv4, icmpv6 or 0-255',
-    });
-    return z.NEVER;
-  });
 
 function portSchema(keywords: Map<string, string>) {
   return z
@@ -74,16 +48,6 @@ function portSchema(keywords: Map<string, string>) {
       return start === end ? String(start) : `${start}-${end}`;
     });
 }
-
-const icmpTypeSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{1,3}(:\d{1,3})?$/, 'Expected "type" or "type:code"')
-  .refine(
-    (value) => value.split(':').every((n) => Number(n) <= 255),
-    'Values must be 0-255',
-  )
-  .transform((value) => value.split(':').map(Number).join(':'));
 
 /** A list without duplicates (after normalization), at most `max` items. */
 function setOf<T extends z.ZodType<string>>(item: T, max = 100) {
@@ -107,10 +71,9 @@ const ruleFields = {
   enabled: z.boolean().default(true),
   direction: z.enum(DIRECTIONS),
   action: z.enum(ACTIONS),
-  protocol: protocolSchema.default('any'),
+  protocol: z.enum(PROTOCOLS),
   localPorts: setOf(portSchema(localPortKeywords)).default([]),
   remotePorts: setOf(portSchema(new Map())).default([]),
-  icmpTypes: setOf(icmpTypeSchema).default([]),
   localAddressMode: z.enum(ADDRESS_MODES).default('any'),
   remoteAddressMode: z.enum(ADDRESS_MODES).default('any'),
   profiles: setOf(z.enum(PROFILES)).default([]),
@@ -120,10 +83,6 @@ const ruleFields = {
 
 export type RuleShape = {
   direction: string;
-  protocol: string;
-  localPorts: string[];
-  remotePorts: string[];
-  icmpTypes: string[];
   edgeTraversal: string;
 };
 
@@ -135,17 +94,6 @@ export function ruleProblems(
   rule: RuleShape,
 ): { path: keyof RuleShape; message: string }[] {
   const problems: { path: keyof RuleShape; message: string }[] = [];
-  for (const path of ['localPorts', 'remotePorts'] as const) {
-    if (rule[path].length > 0 && !PORT_PROTOCOLS.includes(rule.protocol)) {
-      problems.push({ path, message: 'Ports require protocol tcp or udp' });
-    }
-  }
-  if (rule.icmpTypes.length > 0 && !ICMP_PROTOCOLS.includes(rule.protocol)) {
-    problems.push({
-      path: 'icmpTypes',
-      message: 'ICMP types require protocol icmpv4 or icmpv6',
-    });
-  }
   if (rule.edgeTraversal !== 'block' && rule.direction !== 'inbound') {
     problems.push({
       path: 'edgeTraversal',
@@ -179,10 +127,9 @@ export const ruleResponseSchema = z
     enabled: z.boolean(),
     direction: z.enum(DIRECTIONS),
     action: z.enum(ACTIONS),
-    protocol: z.string(),
+    protocol: z.enum(PROTOCOLS),
     localPorts: z.array(z.string()),
     remotePorts: z.array(z.string()),
-    icmpTypes: z.array(z.string()),
     localAddressMode: z.enum(ADDRESS_MODES),
     remoteAddressMode: z.enum(ADDRESS_MODES),
     profiles: z.array(z.enum(PROFILES)),

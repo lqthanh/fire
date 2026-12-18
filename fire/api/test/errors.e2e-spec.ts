@@ -125,6 +125,7 @@ describe('Error responses (Problem Details)', () => {
       displayName: 'Errors e2e',
       direction: 'inbound',
       action: 'allow',
+      protocol: 'tcp',
     };
     const created = await t
       .as(users.admin)

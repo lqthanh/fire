@@ -11,13 +11,15 @@ export async function fillTags(page: Page, label: string, values: string[]) {
     await input.fill(value);
     await input.press('Enter');
   }
+  // Close the suggestions so they don't cover the buttons below.
+  await input.press('Escape');
 }
 
 interface NewRule {
   name: string;
   direction?: 'Inbound' | 'Outbound';
   action?: 'Allow the connection' | 'Block the connection';
-  protocol?: string;
+  protocol?: 'tcp' | 'udp';
   localPorts?: string[];
   remoteSpecific?: boolean;
 }
@@ -33,9 +35,8 @@ export async function createRule(page: Page, rule: NewRule): Promise<string> {
     await page.getByRole('tab', { name: 'Protocols and Ports' }).click();
     if (rule.protocol) {
       await page
-        .getByRole('combobox', { name: 'Protocol type' })
-        .fill(rule.protocol);
-      await page.keyboard.press('Escape');
+        .getByText(rule.protocol.toUpperCase(), { exact: true })
+        .click();
     }
     if (rule.localPorts) await fillTags(page, 'Local ports', rule.localPorts);
   }

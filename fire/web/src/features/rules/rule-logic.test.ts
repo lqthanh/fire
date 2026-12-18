@@ -1,12 +1,6 @@
 import { aRule } from '../../test/fixtures';
 import { changedFields, toRuleValues } from './rule-diff';
-import {
-  icmpTypeError,
-  portError,
-  toFormValues,
-  toRuleBody,
-  validateRule,
-} from './rule-form';
+import { portError, toFormValues, toRuleBody, validateRule } from './rule-form';
 import { NEW_RULE } from './rule-options';
 
 describe('rule form logic', () => {
@@ -27,16 +21,13 @@ describe('rule form logic', () => {
       ...toFormValues(NEW_RULE),
       displayName: '',
       direction: 'outbound',
-      protocol: 'any',
       localPorts: ['80'],
-      icmpTypes: ['8'],
       edgeTraversal: 'allow',
     });
     expect(errors).toEqual({
       displayName: 'Name is required',
-      localPorts: 'Ports require protocol TCP or UDP',
+      localPorts: null,
       remotePorts: null,
-      icmpTypes: 'ICMP types require protocol ICMPv4 or ICMPv6',
       edgeTraversal: 'Edge traversal applies to inbound rules only',
     });
   });
@@ -52,16 +43,6 @@ describe('rule form logic', () => {
     ['http', true, 'Invalid port "http": expected 1-65535 or a range a-b'],
   ])('checks port %j (keywords %s) like the API', (port, keywords, error) => {
     expect(portError([port], keywords)).toBe(error);
-  });
-
-  it.each([
-    ['8', null],
-    ['3:4', null],
-    ['256', 'Invalid ICMP type "256": values must be 0-255'],
-    ['3:', 'Invalid ICMP type "3:": expected "type" or "type:code"'],
-    ['echo', 'Invalid ICMP type "echo": expected "type" or "type:code"'],
-  ])('checks ICMP type %j like the API', (type, error) => {
-    expect(icmpTypeError([type])).toBe(error);
   });
 
   it('accepts a valid rule', () => {

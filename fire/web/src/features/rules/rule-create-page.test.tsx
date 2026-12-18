@@ -56,9 +56,6 @@ describe('New rule page', () => {
     await user.click(
       await screen.findByRole('tab', { name: 'Protocols and Ports' }),
     );
-    const protocol = screen.getByRole('combobox', { name: 'Protocol type' });
-    await user.clear(protocol);
-    await user.type(protocol, 'tcp');
     await user.type(
       screen.getByRole('combobox', { name: 'Local ports' }),
       '99999{enter}',

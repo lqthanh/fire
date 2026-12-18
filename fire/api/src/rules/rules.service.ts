@@ -41,10 +41,6 @@ export class RulesService extends BaseCrudService<
 
     const problems = ruleProblems({
       direction: input.direction ?? current.direction,
-      protocol: input.protocol ?? current.protocol,
-      localPorts: input.localPorts ?? current.localPorts,
-      remotePorts: input.remotePorts ?? current.remotePorts,
-      icmpTypes: input.icmpTypes ?? current.icmpTypes,
       edgeTraversal: input.edgeTraversal ?? current.edgeTraversal,
     });
     if (problems.length > 0) {
@@ -65,7 +61,6 @@ export class RulesService extends BaseCrudService<
       protocol: rule.protocol,
       localPorts: rule.localPorts,
       remotePorts: rule.remotePorts,
-      icmpTypes: rule.icmpTypes,
       localAddressMode: rule.localAddressMode,
       remoteAddressMode: rule.remoteAddressMode,
       profiles: rule.profiles,

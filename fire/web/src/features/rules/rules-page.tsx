@@ -223,11 +223,7 @@ export function RulesPage({ search }: RulesPageProps) {
                         <Table.Td>
                           <ActionBadge action={rule.action} />
                         </Table.Td>
-                        <Table.Td>
-                          {rule.protocol === 'any'
-                            ? 'Any'
-                            : rule.protocol.toUpperCase()}
-                        </Table.Td>
+                        <Table.Td>{rule.protocol.toUpperCase()}</Table.Td>
                         <Table.Td>
                           <Text size="sm" lineClamp={1}>
                             {listOrAny(rule.localPorts)}

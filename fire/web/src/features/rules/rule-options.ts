@@ -12,12 +12,9 @@ export const ACTION_OPTIONS: Option<Rule['action']>[] = [
   { value: 'block', label: 'Block the connection' },
 ];
 
-export const PROTOCOL_OPTIONS: Option<string>[] = [
-  { value: 'any', label: 'Any' },
+export const PROTOCOL_OPTIONS: Option<Rule['protocol']>[] = [
   { value: 'tcp', label: 'TCP' },
   { value: 'udp', label: 'UDP' },
-  { value: 'icmpv4', label: 'ICMPv4' },
-  { value: 'icmpv6', label: 'ICMPv6' },
 ];
 
 export const PROFILE_OPTIONS: Option<Rule['profiles'][number]>[] = [
@@ -49,9 +46,6 @@ export const LOCAL_PORT_KEYWORDS = [
   'PlayToDiscovery',
 ];
 
-export const PORT_PROTOCOLS = ['tcp', 'udp'];
-export const ICMP_PROTOCOLS = ['icmpv4', 'icmpv6'];
-
 export function labelOf<T extends string>(
   options: Option<T>[],
   value: T,
@@ -77,10 +71,9 @@ export const NEW_RULE: Required<RuleCreate> = {
   enabled: true,
   direction: 'inbound',
   action: 'allow',
-  protocol: 'any',
+  protocol: 'tcp',
   localPorts: [],
   remotePorts: [],
-  icmpTypes: [],
   localAddressMode: 'any',
   remoteAddressMode: 'any',
   profiles: [],

@@ -6,6 +6,7 @@ const inbound = {
   displayName: 'Sec web',
   direction: 'inbound',
   action: 'allow',
+  protocol: 'tcp',
 };
 
 /**
@@ -179,7 +180,7 @@ describe('Security', () => {
         .post('/api/rules')
         .set('Content-Type', 'application/json')
         .send(
-          '{"displayName":"Sec proto","direction":"inbound","action":"allow","__proto__":{"admin":true}}',
+          '{"displayName":"Sec proto","direction":"inbound","action":"allow","protocol":"tcp","__proto__":{"admin":true}}',
         )
         .expect((res) => expect([201, 400]).toContain(res.status));
       expect(({} as Record<string, unknown>).admin).toBeUndefined();

@@ -95,10 +95,9 @@ export type Rule = {
     enabled: boolean;
     direction: 'inbound' | 'outbound';
     action: 'allow' | 'block';
-    protocol: string;
+    protocol: 'tcp' | 'udp';
     localPorts: Array<string>;
     remotePorts: Array<string>;
-    icmpTypes: Array<string>;
     localAddressMode: 'any' | 'specific';
     remoteAddressMode: 'any' | 'specific';
     profiles: Array<'domain' | 'private' | 'public'>;
@@ -123,10 +122,9 @@ export type RuleCreate = {
     enabled?: boolean;
     direction: 'inbound' | 'outbound';
     action: 'allow' | 'block';
-    protocol?: string;
+    protocol: 'tcp' | 'udp';
     localPorts?: Array<string>;
     remotePorts?: Array<string>;
-    icmpTypes?: Array<string>;
     localAddressMode?: 'any' | 'specific';
     remoteAddressMode?: 'any' | 'specific';
     profiles?: Array<'domain' | 'private' | 'public'>;
@@ -140,10 +138,9 @@ export type RuleUpdate = {
     enabled?: boolean;
     direction?: 'inbound' | 'outbound';
     action?: 'allow' | 'block';
-    protocol?: string;
+    protocol?: 'tcp' | 'udp';
     localPorts?: Array<string>;
     remotePorts?: Array<string>;
-    icmpTypes?: Array<string>;
     localAddressMode?: 'any' | 'specific';
     remoteAddressMode?: 'any' | 'specific';
     profiles?: Array<'domain' | 'private' | 'public'>;

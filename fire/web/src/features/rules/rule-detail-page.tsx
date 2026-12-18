@@ -107,14 +107,9 @@ function RuleDetail({ rule }: { rule: Rule }) {
 
       <SimpleGrid cols={{ base: 1, md: 2 }} mb="lg">
         <Section title="Protocols and Ports">
-          <Field label="Protocol">
-            {rule.protocol === 'any' ? 'Any' : rule.protocol.toUpperCase()}
-          </Field>
+          <Field label="Protocol">{rule.protocol.toUpperCase()}</Field>
           <Field label="Local ports">{listOrAny(rule.localPorts)}</Field>
           <Field label="Remote ports">{listOrAny(rule.remotePorts)}</Field>
-          {rule.icmpTypes.length > 0 && (
-            <Field label="ICMP types">{rule.icmpTypes.join(', ')}</Field>
-          )}
         </Section>
         <Section title="Advanced">
           <Field label="Programs and services">All</Field>

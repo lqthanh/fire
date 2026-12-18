@@ -3,6 +3,8 @@ import { UuidEntity } from '../common/database/base.entity.js';
 
 export const DIRECTIONS = ['inbound', 'outbound'] as const;
 export const ACTIONS = ['allow', 'block'] as const;
+/** FIRE hosts services: TCP and UDP only, so every rule can name its ports. */
+export const PROTOCOLS = ['tcp', 'udp'] as const;
 export const ADDRESS_MODES = ['any', 'specific'] as const;
 export const PROFILES = ['domain', 'private', 'public'] as const;
 export const INTERFACE_TYPES = ['wired', 'wireless', 'remote-access'] as const;
@@ -15,6 +17,7 @@ export const EDGE_TRAVERSALS = [
 
 export type Direction = (typeof DIRECTIONS)[number];
 export type Action = (typeof ACTIONS)[number];
+export type Protocol = (typeof PROTOCOLS)[number];
 export type AddressMode = (typeof ADDRESS_MODES)[number];
 export type Profile = (typeof PROFILES)[number];
 export type InterfaceType = (typeof INTERFACE_TYPES)[number];
@@ -31,6 +34,7 @@ const oneOf = (column: string, values: readonly string[]) =>
 @Entity()
 @Check('CHK_rule_direction', oneOf('direction', DIRECTIONS))
 @Check('CHK_rule_action', oneOf('action', ACTIONS))
+@Check('CHK_rule_protocol', oneOf('protocol', PROTOCOLS))
 @Check(
   'CHK_rule_local_address_mode',
   oneOf('local_address_mode', ADDRESS_MODES),
@@ -63,19 +67,15 @@ export class Rule extends UuidEntity {
   // injection risk for the command.
 
   // Protocols and Ports
-  /** `any`, `tcp`, `udp`, `icmpv4`, `icmpv6`, or another protocol number (0-255). */
-  @Column({ type: 'varchar', length: 16, default: 'any' })
-  protocol: string;
+  /** `tcp` or `udp`: no other protocol, so no ICMP types either. */
+  @Column({ type: 'varchar', length: 16 })
+  protocol: Protocol;
 
   @Column({ type: 'text', array: true, default: '{}' })
   localPorts: string[];
 
   @Column({ type: 'text', array: true, default: '{}' })
   remotePorts: string[];
-
-  /** `type` or `type:code`. */
-  @Column({ type: 'text', array: true, default: '{}' })
-  icmpTypes: string[];
 
   // Scope
   @Column({ type: 'varchar', length: 16, default: 'any' })

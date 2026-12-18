@@ -43,7 +43,6 @@ export function aRule(overrides: Partial<Rule> = {}): Rule {
     protocol: 'tcp',
     localPorts: ['443'],
     remotePorts: [],
-    icmpTypes: [],
     localAddressMode: 'any',
     remoteAddressMode: 'specific',
     profiles: [],

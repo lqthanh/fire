@@ -27,7 +27,6 @@ export function toRuleValues(rule: Rule): Required<RuleCreate> {
     protocol: rule.protocol,
     localPorts: rule.localPorts,
     remotePorts: rule.remotePorts,
-    icmpTypes: rule.icmpTypes,
     localAddressMode: rule.localAddressMode,
     remoteAddressMode: rule.remoteAddressMode,
     profiles: rule.profiles,

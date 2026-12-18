@@ -1629,7 +1629,11 @@
             ]
           },
           "protocol": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "tcp",
+              "udp"
+            ]
           },
           "localPorts": {
             "type": "array",
@@ -1638,12 +1642,6 @@
             }
           },
           "remotePorts": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "icmpTypes": {
             "type": "array",
             "items": {
               "type": "string"
@@ -1736,7 +1734,6 @@
           "protocol",
           "localPorts",
           "remotePorts",
-          "icmpTypes",
           "localAddressMode",
           "remoteAddressMode",
           "profiles",
@@ -1804,7 +1801,11 @@
             ]
           },
           "protocol": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "tcp",
+              "udp"
+            ]
           },
           "localPorts": {
             "maxItems": 100,
@@ -1818,14 +1819,6 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
-          },
-          "icmpTypes": {
-            "maxItems": 100,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^\\d{1,3}(:\\d{1,3})?$"
             }
           },
           "localAddressMode": {
@@ -1882,7 +1875,8 @@
         "required": [
           "displayName",
           "direction",
-          "action"
+          "action",
+          "protocol"
         ],
         "additionalProperties": false
       },
@@ -1917,7 +1911,11 @@
             ]
           },
           "protocol": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "tcp",
+              "udp"
+            ]
           },
           "localPorts": {
             "maxItems": 100,
@@ -1931,14 +1929,6 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
-          },
-          "icmpTypes": {
-            "maxItems": 100,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^\\d{1,3}(:\\d{1,3})?$"
             }
           },
           "localAddressMode": {
