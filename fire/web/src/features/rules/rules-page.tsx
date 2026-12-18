@@ -1,8 +1,8 @@
 import {
   ActionIcon,
-  Group,
   Paper,
   Select,
+  SimpleGrid,
   Table,
   Text,
   TextInput,
@@ -91,14 +91,13 @@ export function RulesPage({ search }: RulesPageProps) {
         }
       />
       <Paper withBorder p="md">
-        <Group mb="md" grow preventGrowOverflow={false} wrap="wrap">
+        <SimpleGrid mb="md" cols={{ base: 1, sm: 2, lg: 4 }}>
           <TextInput
             aria-label="Search by name"
             placeholder="Search by name"
             leftSection={<IconSearch size={16} />}
             defaultValue={search.search ?? ''}
             onChange={(event) => setText(event.currentTarget.value)}
-            miw={220}
           />
           <Select
             aria-label="Direction"
@@ -145,7 +144,7 @@ export function RulesPage({ search }: RulesPageProps) {
             }
             clearable
           />
-        </Group>
+        </SimpleGrid>
 
         <QueryState query={rules}>
           {(page) => (
