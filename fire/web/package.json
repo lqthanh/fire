@@ -1,0 +1,71 @@
+{
+  "name": "fire-web",
+  "version": "0.0.1",
+  "description": "FIRE web app: firewall rule management UI",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@mantine/core": "^9.9.1",
+    "@mantine/form": "^9.9.1",
+    "@mantine/hooks": "^9.9.1",
+    "@mantine/modals": "^9.9.1",
+    "@mantine/notifications": "^9.9.1",
+    "@tabler/icons-react": "^3.59.0",
+    "@tanstack/react-query": "^5.108.8",
+    "@tanstack/react-router": "^1.171.0",
+    "oidc-client-ts": "^3.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-error-boundary": "^6.1.7",
+    "react-oidc-context": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@playwright/test": "^1.63.0",
+    "@tanstack/react-query-devtools": "^5.108.8",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jsdom": "^31.3.0",
+    "msw": "^3.0.11",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "postcss": "^8.5.35",
+    "postcss-preset-mantine": "^1.18.0",
+    "postcss-simple-vars": "^7.0.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "semver": "^7.8.6",
+    "js-yaml": "^4.3.2"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "lint": "oxlint --type-aware src e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cov": "vitest run --coverage",
+    "test:e2e": "playwright test --trace off",
+    "api:generate": "openapi-ts",
+    "api:check": "openapi-ts && git diff --exit-code -- src/api/generated",
+    "audit:deps": "npm audit --audit-level=moderate"
+  }
+}

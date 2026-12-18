@@ -69,6 +69,7 @@ export class RuleAddressesService extends BaseCrudService<
     return {
       id: address.id,
       ruleId: address.ruleId,
+      ruleDisplayName: address.rule?.displayName ?? null,
       side: address.side,
       address: address.address,
       kind: addressKind(address.address),

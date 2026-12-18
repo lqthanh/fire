@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   auditResponseSchema,
+  booleanQuerySchema,
   listQuerySchema,
   patchSchema,
 } from '../common/crud/crud.schemas.js';
@@ -213,6 +214,6 @@ export const ruleListQuerySchema = listQuerySchema([
     .meta({ description: 'Part of the display name' }),
   direction: z.enum(DIRECTIONS).optional(),
   action: z.enum(ACTIONS).optional(),
-  enabled: z.stringbool().optional(),
+  enabled: booleanQuerySchema.optional(),
 });
 export type RuleListQuery = z.infer<typeof ruleListQuerySchema>;

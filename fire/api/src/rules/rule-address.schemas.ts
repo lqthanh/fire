@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   auditResponseSchema,
+  booleanQuerySchema,
   listQuerySchema,
   patchSchema,
 } from '../common/crud/crud.schemas.js';
@@ -49,6 +50,7 @@ export const ruleAddressResponseSchema = z
   .object({
     id: z.uuid(),
     ruleId: z.uuid(),
+    ruleDisplayName: z.string().nullable(),
     side: z.enum(ADDRESS_SIDES),
     address: z.string(),
     kind: z.enum(['ip', 'subnet', 'range', 'keyword']),
@@ -64,8 +66,7 @@ export const ruleAddressListQuerySchema = listQuerySchema([
 ]).extend({
   ruleId: z.uuid().optional(),
   side: z.enum(ADDRESS_SIDES).optional(),
-  mine: z
-    .stringbool()
+  mine: booleanQuerySchema
     .optional()
     .meta({ description: 'Only addresses registered by the caller' }),
 });

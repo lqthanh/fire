@@ -54,6 +54,7 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
       expect(res.headers.location).toBe(`/api/rule-addresses/${res.body.id}`);
       expect(res.body).toMatchObject({
         ruleId,
+        ruleDisplayName: 'RDP',
         side: 'remote',
         address: stored,
         kind,
