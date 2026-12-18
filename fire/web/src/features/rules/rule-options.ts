@@ -77,8 +77,6 @@ export const NEW_RULE: Required<RuleCreate> = {
   enabled: true,
   direction: 'inbound',
   action: 'allow',
-  program: null,
-  service: null,
   protocol: 'any',
   localPorts: [],
   remotePorts: [],

@@ -57,14 +57,10 @@ export class Rule extends UuidEntity {
   @Column({ type: 'varchar', length: 16 })
   action: Action;
 
-  // Programs and Services
-  /** Full path of the executable (`-Program`); null: all programs. */
-  @Column({ type: 'varchar', length: 1024, nullable: true })
-  program: string | null;
-
-  /** Short name of the Windows service (`-Service`); null: all services. */
-  @Column({ type: 'varchar', length: 256, nullable: true })
-  service: string | null;
+  // No Programs and Services: a rule always applies to all programs and
+  // services (no -Program / -Service). A path typed on the web cannot be
+  // checked against the target machine, and free text there is an
+  // injection risk for the command.
 
   // Protocols and Ports
   /** `any`, `tcp`, `udp`, `icmpv4`, `icmpv6`, or another protocol number (0-255). */

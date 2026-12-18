@@ -105,13 +105,7 @@ function RuleDetail({ rule }: { rule: Rule }) {
         <EnabledBadge enabled={rule.enabled} />
       </Group>
 
-      <SimpleGrid cols={{ base: 1, md: 3 }} mb="lg">
-        <Section title="Programs and Services">
-          <Field label="Program">{rule.program ?? 'All programs'}</Field>
-          <Field label="Service">
-            {rule.service ?? 'All programs and services'}
-          </Field>
-        </Section>
+      <SimpleGrid cols={{ base: 1, md: 2 }} mb="lg">
         <Section title="Protocols and Ports">
           <Field label="Protocol">
             {rule.protocol === 'any' ? 'Any' : rule.protocol.toUpperCase()}
@@ -123,6 +117,7 @@ function RuleDetail({ rule }: { rule: Rule }) {
           )}
         </Section>
         <Section title="Advanced">
+          <Field label="Programs and services">All</Field>
           <Field label="Profiles">
             {listOrAny(rule.profiles, PROFILE_OPTIONS)}
           </Field>

@@ -50,8 +50,6 @@ describe('Rules API (/api/rules)', () => {
         enabled: true,
         direction: 'inbound',
         action: 'allow',
-        program: null,
-        service: null,
         protocol: 'tcp',
         localPorts: ['443', '80'],
         remotePorts: [],
@@ -99,6 +97,14 @@ describe('Rules API (/api/rules)', () => {
 
     it.each([
       ['an unknown field', { ...inbound, displayName: 'x1', id: 'abc' }],
+      [
+        'a program (rules apply to all programs)',
+        { ...inbound, displayName: 'x1p', program: 'C:\\app.exe' },
+      ],
+      [
+        'a service (rules apply to all services)',
+        { ...inbound, displayName: 'x1s', service: 'Spooler' },
+      ],
       ['a missing direction', { displayName: 'x2', action: 'allow' }],
       [
         'an invalid enum value',

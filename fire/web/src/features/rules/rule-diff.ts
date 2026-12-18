@@ -24,8 +24,6 @@ export function toRuleValues(rule: Rule): Required<RuleCreate> {
     enabled: rule.enabled,
     direction: rule.direction,
     action: rule.action,
-    program: rule.program,
-    service: rule.service,
     protocol: rule.protocol,
     localPorts: rule.localPorts,
     remotePorts: rule.remotePorts,

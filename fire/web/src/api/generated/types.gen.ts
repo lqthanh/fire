@@ -95,8 +95,6 @@ export type Rule = {
     enabled: boolean;
     direction: 'inbound' | 'outbound';
     action: 'allow' | 'block';
-    program: string | null;
-    service: string | null;
     protocol: string;
     localPorts: Array<string>;
     remotePorts: Array<string>;
@@ -125,8 +123,6 @@ export type RuleCreate = {
     enabled?: boolean;
     direction: 'inbound' | 'outbound';
     action: 'allow' | 'block';
-    program?: string | null;
-    service?: string | null;
     protocol?: string;
     localPorts?: Array<string>;
     remotePorts?: Array<string>;
@@ -144,8 +140,6 @@ export type RuleUpdate = {
     enabled?: boolean;
     direction?: 'inbound' | 'outbound';
     action?: 'allow' | 'block';
-    program?: string | null;
-    service?: string | null;
     protocol?: string;
     localPorts?: Array<string>;
     remotePorts?: Array<string>;

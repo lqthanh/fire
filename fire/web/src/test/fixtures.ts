@@ -40,8 +40,6 @@ export function aRule(overrides: Partial<Rule> = {}): Rule {
     enabled: true,
     direction: 'inbound',
     action: 'allow',
-    program: null,
-    service: null,
     protocol: 'tcp',
     localPorts: ['443'],
     remotePorts: [],

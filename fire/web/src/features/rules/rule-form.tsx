@@ -31,17 +31,14 @@ import {
 } from './rule-options';
 
 /** The form edits text inputs as strings; the API takes null for "none". */
-export type RuleFormValues = Omit<
-  Required<RuleCreate>,
-  'description' | 'program' | 'service'
-> & { description: string; program: string; service: string };
+export type RuleFormValues = Omit<Required<RuleCreate>, 'description'> & {
+  description: string;
+};
 
 export function toFormValues(rule: Required<RuleCreate>): RuleFormValues {
   return {
     ...rule,
     description: rule.description ?? '',
-    program: rule.program ?? '',
-    service: rule.service ?? '',
   };
 }
 
@@ -51,8 +48,6 @@ export function toRuleBody(values: RuleFormValues): Required<RuleCreate> {
     ...values,
     displayName: values.displayName.trim(),
     description: text(values.description),
-    program: text(values.program),
-    service: text(values.service),
   };
 }
 
@@ -145,8 +140,6 @@ const FIELD_TABS: Record<string, string> = {
   enabled: 'general',
   direction: 'general',
   action: 'general',
-  program: 'programs',
-  service: 'programs',
   protocol: 'protocols',
   localPorts: 'protocols',
   remotePorts: 'protocols',
@@ -214,9 +207,6 @@ export function RuleForm({
             <Tabs.Tab value="general">
               {tabLabel('general', 'General')}
             </Tabs.Tab>
-            <Tabs.Tab value="programs">
-              {tabLabel('programs', 'Programs and Services')}
-            </Tabs.Tab>
             <Tabs.Tab value="protocols">
               {tabLabel('protocols', 'Protocols and Ports')}
             </Tabs.Tab>
@@ -270,27 +260,6 @@ export function RuleForm({
                   {...form.getInputProps('action')}
                 />
               </div>
-            </Stack>
-          </Tabs.Panel>
-
-          <Tabs.Panel value="programs">
-            <Stack>
-              <TextInput
-                label="Program"
-                description="Full path of the program; leave empty for all programs"
-                placeholder="%SystemRoot%\System32\svchost.exe"
-                maxLength={1024}
-                key={form.key('program')}
-                {...form.getInputProps('program')}
-              />
-              <TextInput
-                label="Service"
-                description="Short name of a Windows service; leave empty for all programs and services"
-                placeholder="Dnscache"
-                maxLength={256}
-                key={form.key('service')}
-                {...form.getInputProps('service')}
-              />
             </Stack>
           </Tabs.Panel>
 

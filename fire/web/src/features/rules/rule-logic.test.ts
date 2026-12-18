@@ -15,13 +15,11 @@ describe('rule form logic', () => {
       ...toFormValues(NEW_RULE),
       displayName: '  Web  ',
       description: '   ',
-      program: 'C:\\app.exe',
     });
-    expect(body).toMatchObject({
-      displayName: 'Web',
-      description: null,
-      program: 'C:\\app.exe',
-    });
+    expect(body).toMatchObject({ displayName: 'Web', description: null });
+    // Rules apply to all programs and services: nothing to send.
+    expect(body).not.toHaveProperty('program');
+    expect(body).not.toHaveProperty('service');
   });
 
   it('checks the cross-field rules Windows enforces', () => {

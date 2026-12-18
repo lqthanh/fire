@@ -62,8 +62,6 @@ export class RulesService extends BaseCrudService<
       enabled: rule.enabled,
       direction: rule.direction,
       action: rule.action,
-      program: rule.program,
-      service: rule.service,
       protocol: rule.protocol,
       localPorts: rule.localPorts,
       remotePorts: rule.remotePorts,

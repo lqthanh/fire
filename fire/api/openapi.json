@@ -1628,14 +1628,6 @@
               "block"
             ]
           },
-          "program": {
-            "nullable": true,
-            "type": "string"
-          },
-          "service": {
-            "nullable": true,
-            "type": "string"
-          },
           "protocol": {
             "type": "string"
           },
@@ -1741,8 +1733,6 @@
           "enabled",
           "direction",
           "action",
-          "program",
-          "service",
           "protocol",
           "localPorts",
           "remotePorts",
@@ -1812,16 +1802,6 @@
               "allow",
               "block"
             ]
-          },
-          "program": {
-            "nullable": true,
-            "type": "string",
-            "maxLength": 1024
-          },
-          "service": {
-            "nullable": true,
-            "type": "string",
-            "maxLength": 256
           },
           "protocol": {
             "type": "string"
@@ -1935,16 +1915,6 @@
               "allow",
               "block"
             ]
-          },
-          "program": {
-            "nullable": true,
-            "type": "string",
-            "maxLength": 1024
-          },
-          "service": {
-            "nullable": true,
-            "type": "string",
-            "maxLength": 256
           },
           "protocol": {
             "type": "string"

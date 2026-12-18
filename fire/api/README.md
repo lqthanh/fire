@@ -74,10 +74,14 @@ Columns follow the tabs of the rule's Properties dialog. Empty lists mean "any".
 | (identity) | `id` | `-Name FIRE-<id>` |
 | General | `display_name` (unique), `description`, `enabled`, `action` (`allow` / `block`) | `-DisplayName`, `-Description`, `-Enabled`, `-Action` |
 | (new) | `direction` (`inbound` / `outbound`) | `-Direction` |
-| Programs and Services | `program`, `service` | `-Program`, `-Service` |
+| Programs and Services | none: every rule applies to all programs and services | no `-Program`, no `-Service` |
 | Protocols and Ports | `protocol`, `local_ports`, `remote_ports`, `icmp_types` | `-Protocol`, `-LocalPort`, `-RemotePort`, `-IcmpType` |
 | Scope | `local_address_mode`, `remote_address_mode` (`any` / `specific`) + `rule_address` rows | `-LocalAddress`, `-RemoteAddress` |
 | Advanced | `profiles`, `interface_types`, `edge_traversal` | `-Profile`, `-InterfaceType`, `-EdgeTraversalPolicy` |
+
+The Programs and Services tab is left out on purpose: a program path typed on the web cannot be
+checked against the target machine, and free text passed to the command is an injection risk.
+The API rejects `program` and `service` in a body (400, unknown field).
 
 Checked as Windows does: ports need `tcp` or `udp`, ICMP types need `icmpv4` or `icmpv6`,
 edge traversal other than `block` needs `inbound`. Values are normalized (`17` -> `udp`,
