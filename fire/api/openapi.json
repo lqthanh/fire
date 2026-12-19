@@ -793,7 +793,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "pattern": "^[0-9A-Za-z.:/ -]+$"
+              "pattern": "^[0-9A-Fa-f.:/ -]+$"
             }
           },
           {
@@ -2052,8 +2052,7 @@
             "enum": [
               "ip",
               "subnet",
-              "range",
-              "keyword"
+              "range"
             ]
           },
           "createdBy": {
@@ -2120,11 +2119,11 @@
             ]
           },
           "address": {
-            "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0), a range (10.0.0.1-10.0.0.50) or a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet, ...)",
+            "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0) or a range (10.0.0.1-10.0.0.50)",
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[0-9A-Za-z.:/ -]+$"
+            "pattern": "^[0-9A-Fa-f.:/ -]+$"
           }
         },
         "required": [
@@ -2144,11 +2143,11 @@
             ]
           },
           "address": {
-            "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0), a range (10.0.0.1-10.0.0.50) or a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet, ...)",
+            "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0) or a range (10.0.0.1-10.0.0.50)",
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[0-9A-Za-z.:/ -]+$"
+            "pattern": "^[0-9A-Fa-f.:/ -]+$"
           }
         },
         "additionalProperties": false

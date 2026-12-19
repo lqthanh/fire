@@ -1,7 +1,6 @@
 import {
   addressError,
   addressListError,
-  LOCAL_KEYWORD_MESSAGE,
   MAX_ADDRESSES,
   parseAddressList,
 } from './address-list';
@@ -10,7 +9,7 @@ describe('parseAddressList', () => {
   it('splits on lines, commas and semicolons and canonicalizes', () => {
     expect(
       parseAddressList(
-        ' 10.0.0.1/32,\n\n198.51.100.7/24 ; dns\n10.0.0.1 - 10.0.0.9',
+        ' 10.0.0.1/32,\n\n198.51.100.7/24 ; 2001:DB8::1\n10.0.0.1 - 10.0.0.9',
       ),
     ).toEqual([
       { input: '10.0.0.1/32', ok: true, kind: 'ip', value: '10.0.0.1' },
@@ -20,7 +19,7 @@ describe('parseAddressList', () => {
         kind: 'subnet',
         value: '198.51.100.0/24',
       },
-      { input: 'dns', ok: true, kind: 'keyword', value: 'DNS' },
+      { input: '2001:DB8::1', ok: true, kind: 'ip', value: '2001:db8::1' },
       {
         input: '10.0.0.1 - 10.0.0.9',
         ok: true,
@@ -45,7 +44,7 @@ describe('addressListError', () => {
     expect(addressListError(parseAddressList('10.0.0.1, nope, nah'))).toBe(
       'Fix the 2 invalid addresses below',
     );
-    expect(addressListError(parseAddressList('10.0.0.1, DNS'))).toBeNull();
+    expect(addressListError(parseAddressList('10.0.0.1, ::1'))).toBeNull();
   });
 
   it(`accepts at most ${MAX_ADDRESSES} addresses`, () => {
@@ -67,18 +66,16 @@ describe('addressError', () => {
   it('refuses characters an address cannot have, as the API does', () => {
     for (const input of ['10.0.0.1;calc', "10.0.0.1'", '10.0.0.1$x']) {
       expect(addressError(input)).toBe(
-        'Use only digits, letters, ".", ":", "/" and "-"',
+        'Use only digits, a-f (IPv6), ".", ":", "/" and "-"',
       );
     }
   });
 
-  it('allows keywords on the remote side only', () => {
-    expect(addressError('DNS')).toBeNull();
-    expect(addressError('DNS', 'local')).toBe(LOCAL_KEYWORD_MESSAGE);
-    expect(addressError('10.0.0.1', 'local')).toBeNull();
-    expect(parseAddressList('10.0.0.1, LocalSubnet', 'local')).toEqual([
-      expect.objectContaining({ ok: true, value: '10.0.0.1' }),
-      { input: 'LocalSubnet', ok: false, error: LOCAL_KEYWORD_MESSAGE },
-    ]);
+  it('refuses Windows keywords on both sides', () => {
+    expect(addressError('LocalSubnet')).toBe(
+      'Use only digits, a-f (IPv6), ".", ":", "/" and "-"',
+    );
+    // Hex letters only: "add" passes the character check, not the parser.
+    expect(addressError('add')).toMatch(/^Invalid address "add"/);
   });
 });

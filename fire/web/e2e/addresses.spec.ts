@@ -103,15 +103,17 @@ test.describe('IP addresses', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox', { name: 'Rule' }).fill(ruleName);
     await page.getByRole('option', { name: ruleName }).click();
-    await dialog.getByRole('textbox', { name: 'Addresses' }).fill('DNS');
+    await dialog
+      .getByRole('textbox', { name: 'Addresses' })
+      .fill('2001:DB8::10');
     await dialog.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByText('Address added')).toBeVisible();
 
     await page.getByRole('switch', { name: 'Only mine' }).check();
     await expect(page).toHaveURL(/mine=true/);
     const row = page.getByRole('row').filter({ hasText: ruleName });
-    await expect(row).toContainText('DNS');
-    await expect(row).toContainText('Keyword');
+    await expect(row).toContainText('2001:db8::10');
+    await expect(row).toContainText('IP');
     await expect(row).toContainText('Rob Registrar');
   });
 

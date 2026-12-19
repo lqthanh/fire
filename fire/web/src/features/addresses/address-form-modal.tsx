@@ -38,7 +38,7 @@ import { parseFirewallAddress } from './firewall-address';
 type Side = RuleAddress['side'];
 
 export const ADDRESS_HELP =
-  'An IP (203.0.113.10), a subnet (198.51.100.0/24), a range (10.0.0.1-10.0.0.50) or, for remote addresses, a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet)';
+  'An IP (203.0.113.10), a subnet (198.51.100.0/24) or a range (10.0.0.1-10.0.0.50)';
 
 interface AddressFormModalProps {
   opened: boolean;
@@ -163,7 +163,7 @@ function EditAddressForm({
   const form = useForm<EditValues>({
     mode: 'controlled',
     initialValues: { side: address.side, address: address.address },
-    validate: { address: (value, values) => addressError(value, values.side) },
+    validate: { address: addressError },
   });
   const done = () => {
     void invalidateAddresses(queryClient);
@@ -195,7 +195,7 @@ function EditAddressForm({
     );
   }
 
-  const { address: value, side } = form.getValues();
+  const value = form.getValues().address;
   return (
     <form onSubmit={form.onSubmit(submit)} noValidate>
       <Stack>
@@ -210,9 +210,7 @@ function EditAddressForm({
           key={form.key('address')}
           {...form.getInputProps('address')}
         />
-        {value.trim() && (
-          <AddressPreview entries={parseAddressList(value, side)} />
-        )}
+        {value.trim() && <AddressPreview entries={parseAddressList(value)} />}
         <FormButtons
           label="Save"
           loading={update.isPending}
@@ -255,8 +253,7 @@ function AddAddressesForm({
     initialValues: { ruleId: ruleId ?? '', side: defaultSide, addresses: '' },
     validate: {
       ruleId: (value) => (value ? null : 'Choose a rule'),
-      addresses: (value, values) =>
-        addressListError(parseAddressList(value, values.side)),
+      addresses: (value) => addressListError(parseAddressList(value)),
     },
   });
 
@@ -264,7 +261,7 @@ function AddAddressesForm({
   const add = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async (values: AddValues) => {
-      const entries = parseAddressList(values.addresses, values.side).filter(
+      const entries = parseAddressList(values.addresses).filter(
         (entry) => entry.ok,
       );
       const failed: Failure[] = [];
@@ -323,7 +320,7 @@ function AddAddressesForm({
   });
 
   const values = form.getValues();
-  const entries = parseAddressList(values.addresses, values.side);
+  const entries = parseAddressList(values.addresses);
   return (
     <form
       onSubmit={form.onSubmit((submitted) => {

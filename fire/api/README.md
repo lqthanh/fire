@@ -100,8 +100,9 @@ normalized (`0053` -> `53`, duplicates removed).
 ### `rule_address`: one address of a rule's Scope tab
 
 A rule address has three fields: `ruleId`, `side` and `address`. `side` is `remote` (default)
-or `local`; `address` is an IP, a subnet (CIDR or mask), a range `a-b` or, on the remote side
-only, a keyword (`LocalSubnet`, `DNS`, ...): Windows' Local IP address dialog offers no keywords. Addresses are stored in canonical form
+or `local`; `address` is an IP, a subnet (CIDR or mask) or a range `a-b`, as in Windows' "IP
+Address" dialog. Windows keywords (`LocalSubnet`, `DNS`, `DefaultGateway`, ...) are left out on
+both sides: FIRE scopes rules to known addresses. Addresses are stored in canonical form
 (`10.0.0.1/32` -> `10.0.0.1`), so `UNIQUE (rule_id, side, address)` also catches the same
 address written differently. An address can only be added on a side whose mode is `specific`
 (422 otherwise), and is deleted with its rule.
@@ -201,7 +202,7 @@ documented in OpenAPI as the `Problem` schema:
   | Rule name, `?search=` on rules | letters (any script), digits, spaces and `- _ . , : ( ) [ ] / + # @`; stored in NFC |
   | Description | visible characters, spaces, line breaks and tabs; CRLF stored as LF |
   | Ports | numbers and ranges (`443`, `27015-27030`) |
-  | Address, `?search=` on addresses | digits, letters, `. : / -` (then parsed strictly) |
+  | Address, `?search=` on addresses | digits, `a-f` (IPv6), `. : / -` (then parsed strictly) |
   | Enums, ids, paging, sort, booleans | their exact values |
   | `If-Match` | one ETag of at most 10 digits, within the int range |
   | `X-Request-Id` | `[\w.-]{1,128}`, else replaced |
@@ -212,7 +213,7 @@ documented in OpenAPI as the `Problem` schema:
   reach a rule name. The future command runner must still pass values as data (parameters,
   never a command string built by concatenation): the allow-list is a second line of defense.
 - CHECK constraints keep the same rules in the database: no control characters in names and
-  descriptions, digits only in ports, address characters only and no keyword on the local side.
+  descriptions, digits only in ports, canonical address characters only (no keywords).
 
 ## OpenAPI document and web client
 

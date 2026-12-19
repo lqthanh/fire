@@ -12,7 +12,7 @@ export const NAME_CHARS_MESSAGE = `Use only ${NAME_HINT}`;
 export const TEXT_CHARS_MESSAGE =
   'Use visible characters, spaces, line breaks and tabs only (no control or invisible characters)';
 export const ADDRESS_CHARS_MESSAGE =
-  'Use only digits, letters, ".", ":", "/" and "-"';
+  'Use only digits, a-f (IPv6), ".", ":", "/" and "-"';
 
 const nameSchema = zRuleCreate.shape.displayName;
 const textSchema = zRuleCreate.shape.description.unwrap().unwrap();

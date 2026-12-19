@@ -14,12 +14,8 @@ export type AddressSide = (typeof ADDRESS_SIDES)[number];
 @Entity()
 @Unique('UQ_rule_address_rule_side_address', ['ruleId', 'side', 'address'])
 @Check('CHK_rule_address_side', `"side" IN ('local', 'remote')`)
-@Check('CHK_rule_address_chars', `"address" ~ '^[0-9A-Za-z.:/-]+$'`)
-// Keywords (letters only: DNS, LocalSubnet, ...) are for remote addresses.
-@Check(
-  'CHK_rule_address_local_keyword',
-  `"side" <> 'local' OR "address" !~ '^[A-Za-z]+$'`,
-)
+// Canonical IPs, subnets and ranges only: lowercase hex, no keywords.
+@Check('CHK_rule_address_chars', `"address" ~ '^[0-9a-f.:/-]+$'`)
 export class RuleAddress extends UuidEntity {
   @Column({ type: 'uuid' })
   ruleId: string;

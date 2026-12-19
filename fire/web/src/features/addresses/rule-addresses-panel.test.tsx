@@ -126,7 +126,7 @@ describe('Rule scope panel', () => {
     await user.click(within(remote).getByRole('button', { name: 'Add' }));
     const dialog = await screen.findByRole('dialog');
     const textbox = within(dialog).getByRole('textbox', { name: 'Addresses' });
-    await user.type(textbox, '198.51.100.1, 203.0.113.10/32, dns');
+    await user.type(textbox, '198.51.100.1, 203.0.113.10/32, 2001:DB8::1');
     await user.click(
       within(dialog).getByRole('button', { name: 'Add 3 addresses' }),
     );
@@ -145,7 +145,7 @@ describe('Rule scope panel', () => {
     expect(sent).toEqual([
       { ruleId: rule.id, side: 'remote', address: '198.51.100.1' },
       { ruleId: rule.id, side: 'remote', address: '203.0.113.10' },
-      { ruleId: rule.id, side: 'remote', address: 'DNS' },
+      { ruleId: rule.id, side: 'remote', address: '2001:db8::1' },
     ]);
     expect(
       await screen.findByText('2 of 3 addresses added'),

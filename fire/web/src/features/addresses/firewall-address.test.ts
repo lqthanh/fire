@@ -20,8 +20,6 @@ describe('parseFirewallAddress (browser copy)', () => {
     ['2001:db8::1/64', 'subnet', '2001:db8::/64'],
     ['::1', 'ip', '::1'],
     ['fe80::1-fe80::ff', 'range', 'fe80::1-fe80::ff'],
-    ['localsubnet', 'keyword', 'LocalSubnet'],
-    ['DefaultGateway', 'keyword', 'DefaultGateway'],
   ])('%s -> %s %s', (input, kind, value) => {
     expect(parseFirewallAddress(input)).toEqual({ kind, value });
   });
@@ -40,6 +38,9 @@ describe('parseFirewallAddress (browser copy)', () => {
     'fe80::1%eth0',
     '::ffff:1.2.3.4',
     'example.com',
+    // Windows keywords are not offered.
+    'LocalSubnet',
+    'DNS',
   ])('rejects %j', (input) => {
     expect(() => parseFirewallAddress(input)).toThrow(InvalidAddressError);
   });
@@ -48,6 +49,5 @@ describe('parseFirewallAddress (browser copy)', () => {
     expect(addressKind('10.0.0.1')).toBe('ip');
     expect(addressKind('10.0.0.0/8')).toBe('subnet');
     expect(addressKind('10.0.0.1-10.0.0.9')).toBe('range');
-    expect(addressKind('Internet')).toBe('keyword');
   });
 });

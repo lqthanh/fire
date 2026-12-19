@@ -2,33 +2,18 @@
 // (same cases in both spec files). The API stays the authority.
 
 /**
- * Addresses accepted by Windows Firewall in `-LocalAddress` / `-RemoteAddress`
- * (the "These IP addresses" list of the Scope tab).
+ * Addresses accepted in `-LocalAddress` / `-RemoteAddress`, as the "IP
+ * Address" dialog of the Scope tab takes them: an IP, a subnet or a range.
+ * Windows keywords (LocalSubnet, DNS, ...) are left out: FIRE scopes rules to
+ * known addresses.
  */
-export type AddressKind = 'ip' | 'subnet' | 'range' | 'keyword';
+export type AddressKind = 'ip' | 'subnet' | 'range';
 
 export interface ParsedAddress {
   kind: AddressKind;
   /** Canonical form, stored in the database: duplicates compare equal. */
   value: string;
 }
-
-/** Windows keywords, in their canonical spelling. */
-export const ADDRESS_KEYWORDS = [
-  'LocalSubnet',
-  'DNS',
-  'DHCP',
-  'WINS',
-  'DefaultGateway',
-  'Internet',
-  'Intranet',
-  'IntranetRemoteAccess',
-  'PlayToDevice',
-] as const;
-
-const keywordsByLowerCase = new Map(
-  ADDRESS_KEYWORDS.map((k) => [k.toLowerCase(), k]),
-);
 
 export class InvalidAddressError extends Error {}
 
@@ -141,13 +126,9 @@ function parsePrefix(text: string, family: Family): number {
  * - `10.0.0.0/255.255.0.0` -> `10.0.0.0/16`
  * - `2001:DB8:0:0::1` -> `2001:db8::1`
  * - `10.0.0.9-10.0.0.9` -> `10.0.0.9`; a reversed range is an error
- * - `localsubnet` -> `LocalSubnet`
  */
 export function parseFirewallAddress(input: string): ParsedAddress {
   const text = input.trim();
-
-  const keyword = keywordsByLowerCase.get(text.toLowerCase());
-  if (keyword) return { kind: 'keyword', value: keyword };
 
   if (text.includes('/')) {
     const [address = '', prefixText = '', ...rest] = text.split('/');
@@ -186,7 +167,7 @@ export function parseFirewallAddress(input: string): ParsedAddress {
   const ip = parseIp(text);
   if (!ip) {
     throw new InvalidAddressError(
-      `Invalid address "${text}": expected an IP, a subnet, a range or one of ${ADDRESS_KEYWORDS.join(', ')}`,
+      `Invalid address "${text}": expected an IP, a subnet or a range`,
     );
   }
   return { kind: 'ip', value: formatIp(ip) };
@@ -194,7 +175,6 @@ export function parseFirewallAddress(input: string): ParsedAddress {
 
 /** Kind of an address already stored in canonical form. */
 export function addressKind(value: string): AddressKind {
-  if (keywordsByLowerCase.has(value.toLowerCase())) return 'keyword';
   if (value.includes('/')) return 'subnet';
   if (value.includes('-')) return 'range';
   return 'ip';

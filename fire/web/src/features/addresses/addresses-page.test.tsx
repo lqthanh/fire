@@ -65,7 +65,7 @@ describe('IP addresses page', () => {
     );
     expect(
       await screen.findByText(
-        'Use only digits, letters, ".", ":", "/" and "-"',
+        'Use only digits, a-f (IPv6), ".", ":", "/" and "-"',
       ),
     ).toBeVisible();
     await new Promise((resolve) => setTimeout(resolve, 400));
