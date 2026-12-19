@@ -72,6 +72,23 @@ describe('Rules API (/api/rules)', () => {
       });
     });
 
+    it('accepts names in any script and stores them in NFC', async () => {
+      const res = await t
+        .as(users.admin)
+        .post('/api/rules')
+        .send({
+          ...inbound,
+          // "Máy chủ" with a combining acute accent (NFD).
+          displayName: 'Ma\u0301y chu\u0309 game (EU-1) #2',
+          description: 'Line one\r\nLine two\twith a tab',
+        })
+        .expect(201);
+      expect(res.body.displayName).toBe(
+        'Máy chủ game (EU-1) #2'.normalize('NFC'),
+      );
+      expect(res.body.description).toBe('Line one\nLine two\twith a tab');
+    });
+
     it('normalizes ports and lists', async () => {
       const res = await t
         .as(users.admin)
@@ -145,6 +162,7 @@ describe('Rules API (/api/rules)', () => {
         },
       ],
       ['an empty display name', { ...inbound, displayName: ' ' }],
+      ['a quote in the display name', { ...inbound, displayName: "Web 'x'" }],
     ])('answers 400 for %s', async (_case, body) => {
       const res = await t
         .as(users.admin)
@@ -214,12 +232,8 @@ describe('Rules API (/api/rules)', () => {
       ).toEqual(['List C']);
     });
 
-    it('treats LIKE wildcards in search literally', async () => {
-      const res = await t
-        .as(users.viewer)
-        .get('/api/rules?search=%25')
-        .expect(200);
-      expect(res.body.total).toBe(0);
+    it('refuses a search with characters a name cannot have', async () => {
+      await t.as(users.viewer).get('/api/rules?search=%25').expect(400);
     });
 
     it('answers 400 for invalid query parameters', async () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { nameSchema, optionalTextSchema } from '../common/validation/text.js';
 import {
   auditResponseSchema,
   booleanQuerySchema,
@@ -41,17 +42,9 @@ function setOf<T extends z.ZodType<string>>(item: T, max = 100) {
     .transform((values) => [...new Set(values)]);
 }
 
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullable()
-    .transform((value) => value || null);
-
 const ruleFields = {
-  displayName: z.string().trim().min(1).max(255),
-  description: optionalText(10_000).default(null),
+  displayName: nameSchema(255),
+  description: optionalTextSchema(10_000).default(null),
   enabled: z.boolean().default(true),
   direction: z.enum(DIRECTIONS),
   action: z.enum(ACTIONS),
@@ -132,11 +125,7 @@ export const ruleListQuerySchema = listQuerySchema([
   'createdOn',
   'updatedOn',
 ]).extend({
-  search: z
-    .string()
-    .trim()
-    .min(1)
-    .max(255)
+  search: nameSchema(255)
     .optional()
     .meta({ description: 'Part of the display name' }),
   direction: z.enum(DIRECTIONS).optional(),

@@ -99,8 +99,9 @@ normalized (`0053` -> `53`, duplicates removed).
 
 ### `rule_address`: one address of a rule's Scope tab
 
-`side` is `remote` (default) or `local`; `address` is an IP, a subnet (CIDR or mask), a range
-`a-b` or a keyword (`LocalSubnet`, `DNS`, ...). Addresses are stored in canonical form
+A rule address has three fields: `ruleId`, `side` and `address`. `side` is `remote` (default)
+or `local`; `address` is an IP, a subnet (CIDR or mask), a range `a-b` or, on the remote side
+only, a keyword (`LocalSubnet`, `DNS`, ...): Windows' Local IP address dialog offers no keywords. Addresses are stored in canonical form
 (`10.0.0.1/32` -> `10.0.0.1`), so `UNIQUE (rule_id, side, address)` also catches the same
 address written differently. An address can only be added on a side whose mode is `specific`
 (422 otherwise), and is deleted with its rule.
@@ -192,6 +193,26 @@ documented in OpenAPI as the `Problem` schema:
 - CORS is off unless `FIRE_API_CORS_ORIGINS` lists origins.
 - Unknown body fields are rejected (no mass assignment); sort fields are whitelisted;
   searches use bound parameters with escaped `LIKE` wildcards.
+- Every input is checked against an allow-list before it reaches the database or a firewall
+  command (patterns in `src/common/validation/text.ts` and the rule schemas):
+
+  | Input | Allowed |
+  |---|---|
+  | Rule name, `?search=` on rules | letters (any script), digits, spaces and `- _ . , : ( ) [ ] / + # @`; stored in NFC |
+  | Description | visible characters, spaces, line breaks and tabs; CRLF stored as LF |
+  | Ports | numbers and ranges (`443`, `27015-27030`) |
+  | Address, `?search=` on addresses | digits, letters, `. : / -` (then parsed strictly) |
+  | Enums, ids, paging, sort, booleans | their exact values |
+  | `If-Match` | one ETag of at most 10 digits, within the int range |
+  | `X-Request-Id` | `[\w.-]{1,128}`, else replaced |
+  | Keycloak claims | strings that fit their columns, without control characters |
+
+  Quotes, backticks, `$ ; | & < > { } \ % ! * = ~ ^ ?`, control characters (line breaks, NUL,
+  escape) and invisible format characters (zero-width spaces, right-to-left overrides) cannot
+  reach a rule name. The future command runner must still pass values as data (parameters,
+  never a command string built by concatenation): the allow-list is a second line of defense.
+- CHECK constraints keep the same rules in the database: no control characters in names and
+  descriptions, digits only in ports, address characters only and no keyword on the local side.
 
 ## OpenAPI document and web client
 

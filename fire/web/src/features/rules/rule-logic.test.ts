@@ -26,6 +26,7 @@ describe('rule form logic', () => {
     });
     expect(errors).toEqual({
       displayName: 'Name is required',
+      description: null,
       localPorts: null,
       remotePorts: null,
       edgeTraversal: 'Edge traversal applies to inbound rules only',
@@ -42,6 +43,29 @@ describe('rule form logic', () => {
     ['http', 'Invalid port "http": expected 1-65535 or a range a-b'],
   ])('checks port %j like the API', (port, error) => {
     expect(portError([port])).toBe(error);
+  });
+
+  it.each([
+    ["Web 'x'"],
+    ['Web $(calc)'],
+    ['Web; calc'],
+    ['Web\nnext'],
+    ['Web\u200b'],
+    ['Web\u202eexe'],
+  ])('refuses the name %j, as the API does', (displayName) => {
+    expect(
+      validateRule({ ...toFormValues(NEW_RULE), displayName }).displayName,
+    ).toMatch(/^Use only letters, digits/);
+  });
+
+  it('accepts names in any script and refuses control characters in a description', () => {
+    const errors = validateRule({
+      ...toFormValues(NEW_RULE),
+      displayName: 'Máy chủ game (EU-1) #2',
+      description: 'Line one\nLine two\u001b[2J',
+    });
+    expect(errors.displayName).toBeNull();
+    expect(errors.description).toMatch(/no control or invisible characters/);
   });
 
   it('accepts a valid rule', () => {

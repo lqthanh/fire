@@ -186,36 +186,40 @@ describe('Security', () => {
       expect(({} as Record<string, unknown>).admin).toBeUndefined();
     });
 
-    it('treats search text as data, not SQL or LIKE patterns', async () => {
-      await t
-        .as(users.admin)
-        .post('/api/rules')
-        .send({ ...inbound, displayName: 'Sec 100% safe' })
-        .expect(201);
-
+    it('refuses search text with SQL or shell characters', async () => {
       for (const search of [
         "' OR '1'='1",
         "'; DROP TABLE rule; --",
         '%',
-        '_',
+        '\u0000',
       ]) {
-        const res = await t
+        await t
           .as(users.viewer)
           .get('/api/rules')
           .query({ search })
-          .expect(200);
-        for (const rule of res.body.items as { displayName: string }[]) {
-          expect(rule.displayName.toLowerCase()).toContain(
-            search.toLowerCase(),
-          );
-        }
+          .expect(400);
       }
-      const percent = await t
+    });
+
+    it('matches "_" in a search literally, not as a LIKE wildcard', async () => {
+      await t
+        .as(users.admin)
+        .post('/api/rules')
+        .send({ ...inbound, displayName: 'Sec a_b safe' })
+        .expect(201);
+      await t
+        .as(users.admin)
+        .post('/api/rules')
+        .send({ ...inbound, displayName: 'Sec axb safe' })
+        .expect(201);
+      const res = await t
         .as(users.viewer)
         .get('/api/rules')
-        .query({ search: '100%' })
+        .query({ search: 'a_b' })
         .expect(200);
-      expect(percent.body.total).toBe(1);
+      expect(
+        res.body.items.map((r: { displayName: string }) => r.displayName),
+      ).toEqual(['Sec a_b safe']);
     });
 
     it('only sorts by the listed fields', async () => {
@@ -226,15 +230,48 @@ describe('Security', () => {
         .expect(400);
     });
 
-    it('stores markup as plain text and returns it as JSON', async () => {
-      const displayName = '<img src=x onerror=alert(1)>';
+    it.each([
+      ['markup', '<img src=x onerror=alert(1)>'],
+      ['a PowerShell subexpression', 'Web $(Remove-Item C:\\)'],
+      ['a backtick escape', 'Web `n'],
+      ['a command separator', 'Web; calc'],
+      ['a line break', 'Web\nSecond line'],
+      ['a NUL byte', 'Web\u0000'],
+      ['an escape sequence', 'Web\u001b[31m'],
+      ['a zero-width space', 'Web\u200b'],
+      ['a right-to-left override', 'Web\u202eexe.txt'],
+    ])('refuses %s in a rule name', async (_case, displayName) => {
       const res = await t
         .as(users.admin)
         .post('/api/rules')
         .send({ ...inbound, displayName })
+        .expect(400);
+      expect(res.body.errors).toEqual([
+        expect.objectContaining({ field: 'displayName' }),
+      ]);
+    });
+
+    it('stores markup in a description as plain text and returns it as JSON', async () => {
+      const description = '<img src=x onerror=alert(1)>';
+      const res = await t
+        .as(users.admin)
+        .post('/api/rules')
+        .send({ ...inbound, displayName: 'Sec markup', description })
         .expect(201);
       expect(res.headers['content-type']).toContain('application/json');
-      expect(res.body.displayName).toBe(displayName);
+      expect(res.body.description).toBe(description);
+    });
+
+    it.each([
+      ['a NUL byte', 'Line\u0000'],
+      ['an escape sequence', 'Line\u001b[2J'],
+      ['a zero-width space', 'Li\u200bne'],
+    ])('refuses %s in a description', async (_case, description) => {
+      await t
+        .as(users.admin)
+        .post('/api/rules')
+        .send({ ...inbound, displayName: 'Sec bad text', description })
+        .expect(400);
     });
   });
 

@@ -8,10 +8,8 @@ import {
   Switch,
   Table,
   Text,
-  TextInput,
 } from '@mantine/core';
-import { useDebouncedCallback } from '@mantine/hooks';
-import { IconPlus, IconSearch } from '@tabler/icons-react';
+import { IconPlus } from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -24,6 +22,8 @@ import { usePermissions } from '../../auth/permissions';
 import { SortableTh, TablePagination } from '../../components/data-table';
 import { PageHeader } from '../../components/page-header';
 import { QueryState } from '../../components/query-state';
+import { SearchInput } from '../../components/search-input';
+import { ADDRESS_CHARS_MESSAGE, hasAddressChars } from '../../lib/input-rules';
 import { AddressActions, KIND_LABELS } from './address-actions';
 import { AddressFormModal, RulePicker } from './address-form-modal';
 import { oneOf } from '../../lib/one-of';
@@ -53,10 +53,6 @@ export function AddressesPage({ search }: { search: AddressesSearch }) {
   const setSearch = (change: Partial<AddressesSearch>) =>
     void navigate({ search: (prev) => ({ ...prev, page: 1, ...change }) });
   const onSort = (sort: string) => setSearch({ sort: sort || undefined });
-  const setText = useDebouncedCallback(
-    (text: string) => setSearch({ search: text.trim() || undefined }),
-    300,
-  );
 
   return (
     <>
@@ -76,13 +72,14 @@ export function AddressesPage({ search }: { search: AddressesSearch }) {
       />
       <Paper withBorder p="md">
         <Group mb="md">
-          <TextInput
-            aria-label="Search addresses"
-            placeholder="Search addresses"
-            leftSection={<IconSearch size={16} />}
-            defaultValue={search.search ?? ''}
-            onChange={(event) => setText(event.currentTarget.value)}
+          <SearchInput
+            label="Search addresses"
+            defaultValue={search.search}
             maxLength={100}
+            check={(text) =>
+              hasAddressChars(text) ? null : ADDRESS_CHARS_MESSAGE
+            }
+            onSearch={(text) => setSearch({ search: text })}
           />
           {search.ruleId ? (
             <RuleFilterChip

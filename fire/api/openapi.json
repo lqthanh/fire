@@ -202,7 +202,8 @@
               "description": "Part of the display name",
               "type": "string",
               "minLength": 1,
-              "maxLength": 255
+              "maxLength": 255,
+              "pattern": "^[\\p{L}\\p{M}\\p{N} _.,:()[\\]/+#@-]+$"
             }
           },
           {
@@ -791,7 +792,8 @@
               "description": "Part of the address",
               "type": "string",
               "minLength": 1,
-              "maxLength": 100
+              "maxLength": 100,
+              "pattern": "^[0-9A-Za-z.:/ -]+$"
             }
           },
           {
@@ -1775,12 +1777,14 @@
           "displayName": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[\\p{L}\\p{M}\\p{N} _.,:()[\\]/+#@-]+$"
           },
           "description": {
             "nullable": true,
             "type": "string",
-            "maxLength": 10000
+            "maxLength": 10000,
+            "pattern": "^[\\p{L}\\p{M}\\p{N}\\p{P}\\p{S}\\p{Zs}\\r\\n\\t]*$"
           },
           "enabled": {
             "default": true,
@@ -1886,12 +1890,14 @@
           "displayName": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[\\p{L}\\p{M}\\p{N} _.,:()[\\]/+#@-]+$"
           },
           "description": {
             "nullable": true,
             "type": "string",
-            "maxLength": 10000
+            "maxLength": 10000,
+            "pattern": "^[\\p{L}\\p{M}\\p{N}\\p{P}\\p{S}\\p{Zs}\\r\\n\\t]*$"
           },
           "enabled": {
             "type": "boolean"
@@ -2116,7 +2122,9 @@
           "address": {
             "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0), a range (10.0.0.1-10.0.0.50) or a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet, ...)",
             "type": "string",
-            "maxLength": 100
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[0-9A-Za-z.:/ -]+$"
           }
         },
         "required": [
@@ -2138,7 +2146,9 @@
           "address": {
             "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0), a range (10.0.0.1-10.0.0.50) or a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet, ...)",
             "type": "string",
-            "maxLength": 100
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[0-9A-Za-z.:/ -]+$"
           }
         },
         "additionalProperties": false

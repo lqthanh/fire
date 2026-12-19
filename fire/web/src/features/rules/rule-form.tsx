@@ -17,6 +17,13 @@ import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useState } from 'react';
 import type { RuleCreate } from '../../api/generated';
 import {
+  hasNameChars,
+  hasTextChars,
+  NAME_CHARS_MESSAGE,
+  NAME_HINT,
+  TEXT_CHARS_MESSAGE,
+} from '../../lib/input-rules';
+import {
   ACTION_OPTIONS,
   DIRECTION_OPTIONS,
   EDGE_TRAVERSAL_OPTIONS,
@@ -64,16 +71,23 @@ export function portError(ports: string[]): string | null {
   return null;
 }
 
+function nameError(value: string): string | null {
+  const name = value.trim();
+  if (!name) return 'Name is required';
+  if (name.length > 255) return 'At most 255 characters';
+  return hasNameChars(name) ? null : NAME_CHARS_MESSAGE;
+}
+
 /**
  * Client-side checks for quick feedback; the API runs the same rules and its
  * field errors land on the same inputs.
  */
 export function validateRule(values: RuleFormValues) {
   return {
-    displayName: !values.displayName.trim()
-      ? 'Name is required'
-      : values.displayName.length > 255
-        ? 'At most 255 characters'
+    displayName: nameError(values.displayName),
+    description:
+      values.description.trim() && !hasTextChars(values.description.trim())
+        ? TEXT_CHARS_MESSAGE
         : null,
     localPorts: portError(values.localPorts),
     remotePorts: portError(values.remotePorts),
@@ -176,7 +190,7 @@ export function RuleForm({
             <Stack>
               <TextInput
                 label="Name"
-                description="Shown as the rule's name in Windows (DisplayName)"
+                description={`Shown as the rule's name in Windows (DisplayName). Use ${NAME_HINT}`}
                 withAsterisk
                 maxLength={255}
                 key={form.key('displayName')}

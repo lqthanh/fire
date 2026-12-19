@@ -11,6 +11,7 @@ import {
 } from '../common/crud/base-crud.service.js';
 import { escapeLike } from '../common/database/escape-like.js';
 import { problemBody } from '../common/http/problem.js';
+import { RequestValidationException } from '../common/http/request-validation.exception.js';
 import { addressKind } from './firewall-address.js';
 import type { AddressSide, RuleAddress } from './rule-address.entity.js';
 import { RuleAddressRepository } from './rule-address.repository.js';
@@ -19,6 +20,10 @@ import type {
   RuleAddressListQuery,
   RuleAddressResponse,
   UpdateRuleAddress,
+} from './rule-address.schemas.js';
+import {
+  isAddressKeyword,
+  LOCAL_KEYWORD_MESSAGE,
 } from './rule-address.schemas.js';
 import { RuleRepository } from './rule.repository.js';
 import { RULE_ADMIN } from './roles.js';
@@ -54,6 +59,15 @@ export class RuleAddressesService extends BaseCrudService<
     expectedVersion?: number,
   ): Promise<RuleAddressResponse> {
     const current = await this.findOwned(id);
+    const side = input.side ?? current.side;
+    if (
+      side === 'local' &&
+      isAddressKeyword(input.address ?? current.address)
+    ) {
+      throw new RequestValidationException([
+        { path: 'address', message: LOCAL_KEYWORD_MESSAGE },
+      ]);
+    }
     if (input.side && input.side !== current.side) {
       await this.assertSideIsSpecific(current.ruleId, input.side);
     }

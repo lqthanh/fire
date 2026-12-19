@@ -23,6 +23,7 @@ import {
   listRulesOptions,
   updateRuleAddressMutation,
 } from '../../api/generated/@tanstack/react-query.gen';
+import { hasNameChars, NAME_CHARS_MESSAGE } from '../../lib/input-rules';
 import { useApiMutation } from '../../lib/use-api-mutation';
 import { KIND_LABELS } from './address-actions';
 import {
@@ -37,7 +38,7 @@ import { parseFirewallAddress } from './firewall-address';
 type Side = RuleAddress['side'];
 
 export const ADDRESS_HELP =
-  'An IP (203.0.113.10), a subnet (198.51.100.0/24), a range (10.0.0.1-10.0.0.50) or a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet)';
+  'An IP (203.0.113.10), a subnet (198.51.100.0/24), a range (10.0.0.1-10.0.0.50) or, for remote addresses, a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet)';
 
 interface AddressFormModalProps {
   opened: boolean;
@@ -162,7 +163,7 @@ function EditAddressForm({
   const form = useForm<EditValues>({
     mode: 'controlled',
     initialValues: { side: address.side, address: address.address },
-    validate: { address: addressError },
+    validate: { address: (value, values) => addressError(value, values.side) },
   });
   const done = () => {
     void invalidateAddresses(queryClient);
@@ -194,7 +195,7 @@ function EditAddressForm({
     );
   }
 
-  const value = form.getValues().address;
+  const { address: value, side } = form.getValues();
   return (
     <form onSubmit={form.onSubmit(submit)} noValidate>
       <Stack>
@@ -209,7 +210,9 @@ function EditAddressForm({
           key={form.key('address')}
           {...form.getInputProps('address')}
         />
-        {value.trim() && <AddressPreview entries={parseAddressList(value)} />}
+        {value.trim() && (
+          <AddressPreview entries={parseAddressList(value, side)} />
+        )}
         <FormButtons
           label="Save"
           loading={update.isPending}
@@ -252,7 +255,8 @@ function AddAddressesForm({
     initialValues: { ruleId: ruleId ?? '', side: defaultSide, addresses: '' },
     validate: {
       ruleId: (value) => (value ? null : 'Choose a rule'),
-      addresses: (value) => addressListError(parseAddressList(value)),
+      addresses: (value, values) =>
+        addressListError(parseAddressList(value, values.side)),
     },
   });
 
@@ -260,7 +264,7 @@ function AddAddressesForm({
   const add = useMutation({
     meta: { handlesErrors: true },
     mutationFn: async (values: AddValues) => {
-      const entries = parseAddressList(values.addresses).filter(
+      const entries = parseAddressList(values.addresses, values.side).filter(
         (entry) => entry.ok,
       );
       const failed: Failure[] = [];
@@ -319,7 +323,7 @@ function AddAddressesForm({
   });
 
   const values = form.getValues();
-  const entries = parseAddressList(values.addresses);
+  const entries = parseAddressList(values.addresses, values.side);
   return (
     <form
       onSubmit={form.onSubmit((submitted) => {
@@ -420,17 +424,22 @@ export function RulePicker(props: {
 }) {
   const [search, setSearch] = useState('');
   const [debounced] = useDebouncedValue(search, 250);
+  const term = debounced.trim();
+  // Text a rule name cannot hold is not sent: the API would refuse it.
+  const searchable = !term || hasNameChars(term);
   const rules = useQuery({
     ...listRulesOptions({
       query: {
-        search: debounced.trim() || undefined,
+        search: term || undefined,
         limit: 20,
         sort: 'displayName',
       },
     }),
+    enabled: searchable,
     meta: { silent: true },
   });
-  const data = (rules.data?.items ?? []).map((rule) => ({
+  const items = searchable ? (rules.data?.items ?? []) : [];
+  const data = items.map((rule) => ({
     value: rule.id,
     label: rule.displayName,
   }));
@@ -448,7 +457,13 @@ export function RulePicker(props: {
       value={props.value || null}
       onChange={(value) => props.onChange(value ?? '')}
       error={props.error}
-      nothingFoundMessage={rules.isFetching ? 'Loading…' : 'No rules found'}
+      nothingFoundMessage={
+        !searchable
+          ? NAME_CHARS_MESSAGE
+          : rules.isFetching
+            ? 'Loading…'
+            : 'No rules found'
+      }
       filter={({ options }) => options}
     />
   );

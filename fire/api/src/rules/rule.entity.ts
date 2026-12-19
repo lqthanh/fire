@@ -38,6 +38,11 @@ const portsOnly = (column: string) =>
 @Check('CHK_rule_direction', oneOf('direction', DIRECTIONS))
 @Check('CHK_rule_action', oneOf('action', ACTIONS))
 @Check('CHK_rule_protocol', oneOf('protocol', PROTOCOLS))
+@Check('CHK_rule_display_name', `"display_name" !~ '[\\x01-\\x1f\\x7f]'`)
+@Check(
+  'CHK_rule_description',
+  `"description" !~ '[\\x01-\\x08\\x0b-\\x1f\\x7f]'`,
+)
 @Check('CHK_rule_local_ports', portsOnly('local_ports'))
 @Check('CHK_rule_remote_ports', portsOnly('remote_ports'))
 @Check(

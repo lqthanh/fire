@@ -6,15 +6,36 @@ import {
   patchSchema,
 } from '../common/crud/crud.schemas.js';
 import {
+  ADDRESS_KEYWORDS,
   InvalidAddressError,
   parseFirewallAddress,
 } from './firewall-address.js';
 import { ADDRESS_SIDES } from './rule-address.entity.js';
 
+/**
+ * Characters an address can be written with: hex digits and letters (IPv6,
+ * keywords), `.` `:` `/` `-` and spaces around a range's `-`. Checked before
+ * the parser, so nothing else ever reaches it, the database or a command.
+ */
+export const ADDRESS_INPUT_PATTERN = /^[0-9A-Za-z.:/ -]+$/;
+
+/** Windows offers its keywords (DNS, LocalSubnet, ...) for remote addresses only. */
+export const LOCAL_KEYWORD_MESSAGE =
+  'Keywords are for remote addresses only: use an IP, a subnet or a range';
+
+const keywordSet = new Set<string>(ADDRESS_KEYWORDS);
+export const isAddressKeyword = (address: string) => keywordSet.has(address);
+
 /** Validates and canonicalizes an address: `10.0.0.1/32` -> `10.0.0.1`. */
 export const firewallAddressSchema = z
   .string()
+  .trim()
+  .min(1)
   .max(100)
+  .regex(
+    ADDRESS_INPUT_PATTERN,
+    'Use only digits, letters, ".", ":", "/" and "-"',
+  )
   .transform((value, ctx) => {
     try {
       return parseFirewallAddress(value).value;
@@ -35,9 +56,17 @@ const createObject = z.strictObject({
   address: firewallAddressSchema,
 });
 
-export const createRuleAddressSchema = createObject.meta({
-  id: 'RuleAddressCreate',
-});
+export const createRuleAddressSchema = createObject
+  .superRefine((input, ctx) => {
+    if (input.side === 'local' && isAddressKeyword(input.address)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['address'],
+        message: LOCAL_KEYWORD_MESSAGE,
+      });
+    }
+  })
+  .meta({ id: 'RuleAddressCreate' });
 export type CreateRuleAddress = z.infer<typeof createRuleAddressSchema>;
 
 /** An address stays on its rule: move it by deleting and adding. */
@@ -69,6 +98,10 @@ export const ruleAddressListQuerySchema = listQuerySchema([
     .trim()
     .min(1)
     .max(100)
+    .regex(
+      ADDRESS_INPUT_PATTERN,
+      'Use only digits, letters, ".", ":", "/" and "-"',
+    )
     .optional()
     .meta({ description: 'Part of the address' }),
   ruleId: z.uuid().optional(),

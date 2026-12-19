@@ -37,4 +37,34 @@ describe('toAuthUser', () => {
   it('rejects tokens without a subject', () => {
     expect(toAuthUser({ typ: 'Bearer' }, 'fire-api')).toBeNull();
   });
+
+  it('keeps only clean claims that fit their columns', () => {
+    const user = toAuthUser(
+      {
+        sub: 'user-1',
+        typ: 'Bearer',
+        preferred_username: 'x'.repeat(256),
+        email: 'not an email',
+        name: 'Ada\nAdmin',
+        realm_access: { roles: ['ip-register', 42 as unknown as string] },
+      },
+      'fire-api',
+    );
+    expect(user).toEqual({
+      id: 'user-1',
+      username: 'user-1',
+      email: null,
+      name: null,
+      roles: ['ip-register'],
+    });
+  });
+
+  it('rejects a subject that is not a clean string', () => {
+    expect(
+      toAuthUser({ sub: 'user\u0000', typ: 'Bearer' }, 'fire-api'),
+    ).toBeNull();
+    expect(
+      toAuthUser({ sub: 'x'.repeat(256), typ: 'Bearer' }, 'fire-api'),
+    ).toBeNull();
+  });
 });

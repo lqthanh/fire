@@ -87,6 +87,11 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
       ['"any" (use the rule scope instead)', { address: 'any' }],
       ['an unknown side', { address: '10.1.1.1', side: 'both' }],
       ['a malformed rule id', { address: '10.1.1.1', ruleId: 'abc' }],
+      ['a keyword on the local side', { address: 'DNS', side: 'local' }],
+      ['a shell character', { address: '10.0.0.1;calc' }],
+      ['a quote', { address: "10.0.0.1'" }],
+      ['a line break', { address: '10.0.0.1\n10.0.0.2' }],
+      ['an empty address', { address: '   ' }],
     ])('answers 400 for %s', async (_case, body) => {
       await add(users.registrar, { ruleId, ...body }).expect(400);
     });
@@ -131,7 +136,7 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
       );
     });
 
-    it('searches by part of the address, wildcards matched literally', async () => {
+    it('searches by part of the address, refusing SQL and LIKE characters', async () => {
       const found = await t
         .as(users.viewer)
         .get(`/api/rule-addresses?ruleId=${ruleId}&search=192.168&sort=address`)
@@ -139,11 +144,13 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
       expect(
         found.body.items.map((a: { address: string }) => a.address),
       ).toEqual(['192.168.1.10-192.168.1.20']);
-      const wildcard = await t
-        .as(users.viewer)
-        .get(`/api/rule-addresses?search=${encodeURIComponent('%')}`)
-        .expect(200);
-      expect(wildcard.body.total).toBe(0);
+      // Only address characters are searchable: SQL and LIKE ones are refused.
+      for (const search of ['%', '_', "' OR '1'='1"]) {
+        await t
+          .as(users.viewer)
+          .get(`/api/rule-addresses?search=${encodeURIComponent(search)}`)
+          .expect(400);
+      }
     });
 
     it('gets one address, or 404', async () => {
@@ -182,6 +189,17 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
         kind: 'subnet',
         version: 2,
       });
+    });
+
+    it('refuses a keyword on the local side, also through a PATCH', async () => {
+      const res = await t
+        .as(users.registrar)
+        .patch(`/api/rule-addresses/${ownId}`)
+        .send({ side: 'local', address: 'LocalSubnet' })
+        .expect(400);
+      expect(res.body.errors).toEqual([
+        expect.objectContaining({ field: 'address' }),
+      ]);
     });
 
     it("rejects moving an address to a rule's field it does not have", async () => {

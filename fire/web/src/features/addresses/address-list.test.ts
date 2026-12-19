@@ -1,6 +1,7 @@
 import {
   addressError,
   addressListError,
+  LOCAL_KEYWORD_MESSAGE,
   MAX_ADDRESSES,
   parseAddressList,
 } from './address-list';
@@ -61,5 +62,23 @@ describe('addressError', () => {
     expect(addressError('')).toBe('Address is required');
     expect(addressError('10.0.0.1')).toBeNull();
     expect(addressError('10.0.0.1/40')).toBe('Invalid prefix or mask "40"');
+  });
+
+  it('refuses characters an address cannot have, as the API does', () => {
+    for (const input of ['10.0.0.1;calc', "10.0.0.1'", '10.0.0.1$x']) {
+      expect(addressError(input)).toBe(
+        'Use only digits, letters, ".", ":", "/" and "-"',
+      );
+    }
+  });
+
+  it('allows keywords on the remote side only', () => {
+    expect(addressError('DNS')).toBeNull();
+    expect(addressError('DNS', 'local')).toBe(LOCAL_KEYWORD_MESSAGE);
+    expect(addressError('10.0.0.1', 'local')).toBeNull();
+    expect(parseAddressList('10.0.0.1, LocalSubnet', 'local')).toEqual([
+      expect.objectContaining({ ok: true, value: '10.0.0.1' }),
+      { input: 'LocalSubnet', ok: false, error: LOCAL_KEYWORD_MESSAGE },
+    ]);
   });
 });
