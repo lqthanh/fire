@@ -81,14 +81,14 @@ describe('Rules API (/api/rules)', () => {
           direction: 'inbound',
           action: 'block',
           protocol: 'udp',
-          localPorts: ['0053', '5000 - 5010', '7-7', 'teredo', '53'],
+          localPorts: ['0053', '5000 - 5010', '7-7', '53'],
           profiles: ['domain', 'public', 'domain'],
           description: '   ',
         })
         .expect(201);
       expect(res.body).toMatchObject({
         protocol: 'udp',
-        localPorts: ['53', '5000-5010', '7', 'Teredo'],
+        localPorts: ['53', '5000-5010', '7'],
         profiles: ['domain', 'public'],
         description: null,
       });
@@ -116,6 +116,10 @@ describe('Rules API (/api/rules)', () => {
       [
         'a reversed port range',
         { ...inbound, displayName: 'x5', localPorts: ['90-80'] },
+      ],
+      [
+        'a Windows port keyword (ports are typed as numbers)',
+        { ...inbound, displayName: 'x5b', localPorts: ['RPC'] },
       ],
       [
         'a missing protocol',

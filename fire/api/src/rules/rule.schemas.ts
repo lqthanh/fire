@@ -15,39 +15,23 @@ import {
   PROTOCOLS,
 } from './rule.entity.js';
 
-/** Local port keywords of the Windows "Local port" list, canonical spelling. */
-export const LOCAL_PORT_KEYWORDS = [
-  'RPC',
-  'RPCEPMap',
-  'IPHTTPSIn',
-  'IPHTTPSOut',
-  'Teredo',
-  'PlayToDiscovery',
-] as const;
-const localPortKeywords = new Map(
-  LOCAL_PORT_KEYWORDS.map((k) => [k.toLowerCase(), k]),
-);
-
-function portSchema(keywords: Map<string, string>) {
-  return z
-    .string()
-    .trim()
-    .transform((value, ctx) => {
-      const keyword = keywords.get(value.toLowerCase());
-      if (keyword) return keyword;
-      const match = /^(\d{1,5})(?:\s*-\s*(\d{1,5}))?$/.exec(value);
-      const start = Number(match?.[1]);
-      const end = match?.[2] === undefined ? start : Number(match[2]);
-      if (!match || start < 1 || end > 65535 || start > end) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `Invalid port "${value}": expected 1-65535 or a range a-b`,
-        });
-        return z.NEVER;
-      }
-      return start === end ? String(start) : `${start}-${end}`;
-    });
-}
+/** A port (80) or a range (5000-5010). Windows port keywords are left out. */
+const portSchema = z
+  .string()
+  .trim()
+  .transform((value, ctx) => {
+    const match = /^(\d{1,5})(?:\s*-\s*(\d{1,5}))?$/.exec(value);
+    const start = Number(match?.[1]);
+    const end = match?.[2] === undefined ? start : Number(match[2]);
+    if (!match || start < 1 || end > 65535 || start > end) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Invalid port "${value}": expected 1-65535 or a range a-b`,
+      });
+      return z.NEVER;
+    }
+    return start === end ? String(start) : `${start}-${end}`;
+  });
 
 /** A list without duplicates (after normalization), at most `max` items. */
 function setOf<T extends z.ZodType<string>>(item: T, max = 100) {
@@ -72,8 +56,8 @@ const ruleFields = {
   direction: z.enum(DIRECTIONS),
   action: z.enum(ACTIONS),
   protocol: z.enum(PROTOCOLS),
-  localPorts: setOf(portSchema(localPortKeywords)).default([]),
-  remotePorts: setOf(portSchema(new Map())).default([]),
+  localPorts: setOf(portSchema).default([]),
+  remotePorts: setOf(portSchema).default([]),
   localAddressMode: z.enum(ADDRESS_MODES).default('any'),
   remoteAddressMode: z.enum(ADDRESS_MODES).default('any'),
   profiles: setOf(z.enum(PROFILES)).default([]),

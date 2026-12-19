@@ -89,6 +89,11 @@ out; the ICMP that networking needs (ping, path MTU discovery, IPv6 neighbor dis
 already allowed by Windows' built-in Core Networking rules. A CHECK constraint keeps other
 values out of the table.
 
+Ports are numbers (`443`) or ranges (`27015-27030`) only. Windows port keywords (`RPC`,
+`RPCEPMap`, `IPHTTPSIn`, `IPHTTPSOut`, `Teredo`, `PlayToDiscovery`) are left out: they stand for
+ports Windows picks at run time for its own services, which FIRE does not manage. CHECK
+constraints keep anything but digits, `-` and `,` out of the port columns.
+
 Checked as Windows does: edge traversal other than `block` needs `inbound`. Ports are
 normalized (`0053` -> `53`, duplicates removed).
 

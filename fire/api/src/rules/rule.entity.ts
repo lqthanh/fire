@@ -25,6 +25,9 @@ export type EdgeTraversal = (typeof EDGE_TRAVERSALS)[number];
 
 const oneOf = (column: string, values: readonly string[]) =>
   `"${column}" IN (${values.map((v) => `'${v}'`).join(', ')})`;
+/** Ports and ranges only ("80", "5000-5010"): digits and hyphens. */
+const portsOnly = (column: string) =>
+  `array_to_string("${column}", ',') ~ '^[0-9,-]*$'`;
 
 /**
  * One Windows Firewall rule. On Windows it is named `FIRE-<id>` (`-Name`)
@@ -35,6 +38,8 @@ const oneOf = (column: string, values: readonly string[]) =>
 @Check('CHK_rule_direction', oneOf('direction', DIRECTIONS))
 @Check('CHK_rule_action', oneOf('action', ACTIONS))
 @Check('CHK_rule_protocol', oneOf('protocol', PROTOCOLS))
+@Check('CHK_rule_local_ports', portsOnly('local_ports'))
+@Check('CHK_rule_remote_ports', portsOnly('remote_ports'))
 @Check(
   'CHK_rule_local_address_mode',
   oneOf('local_address_mode', ADDRESS_MODES),

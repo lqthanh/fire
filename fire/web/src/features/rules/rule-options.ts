@@ -37,15 +37,6 @@ export const EDGE_TRAVERSAL_OPTIONS: Option<Rule['edgeTraversal']>[] = [
   { value: 'defer-app', label: 'Defer to application' },
 ];
 
-export const LOCAL_PORT_KEYWORDS = [
-  'RPC',
-  'RPCEPMap',
-  'IPHTTPSIn',
-  'IPHTTPSOut',
-  'Teredo',
-  'PlayToDiscovery',
-];
-
 export function labelOf<T extends string>(
   options: Option<T>[],
   value: T,

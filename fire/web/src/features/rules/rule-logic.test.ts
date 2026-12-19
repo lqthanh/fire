@@ -33,16 +33,15 @@ describe('rule form logic', () => {
   });
 
   it.each([
-    ['80', true, null],
-    ['5000 - 5010', true, null],
-    ['rpc', true, null],
-    ['rpc', false, 'Invalid port "rpc": expected 1-65535 or a range a-b'],
-    ['0', true, 'Invalid port "0": expected 1-65535 or a range a-b'],
-    ['65536', true, 'Invalid port "65536": expected 1-65535 or a range a-b'],
-    ['10-5', true, 'Invalid port "10-5": expected 1-65535 or a range a-b'],
-    ['http', true, 'Invalid port "http": expected 1-65535 or a range a-b'],
-  ])('checks port %j (keywords %s) like the API', (port, keywords, error) => {
-    expect(portError([port], keywords)).toBe(error);
+    ['80', null],
+    ['5000 - 5010', null],
+    ['RPC', 'Invalid port "RPC": expected 1-65535 or a range a-b'],
+    ['0', 'Invalid port "0": expected 1-65535 or a range a-b'],
+    ['65536', 'Invalid port "65536": expected 1-65535 or a range a-b'],
+    ['10-5', 'Invalid port "10-5": expected 1-65535 or a range a-b'],
+    ['http', 'Invalid port "http": expected 1-65535 or a range a-b'],
+  ])('checks port %j like the API', (port, error) => {
+    expect(portError([port])).toBe(error);
   });
 
   it('accepts a valid rule', () => {

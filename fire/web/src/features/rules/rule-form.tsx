@@ -21,7 +21,6 @@ import {
   DIRECTION_OPTIONS,
   EDGE_TRAVERSAL_OPTIONS,
   INTERFACE_TYPE_OPTIONS,
-  LOCAL_PORT_KEYWORDS,
   NEW_RULE,
   PROFILE_OPTIONS,
   PROTOCOL_OPTIONS,
@@ -48,22 +47,13 @@ export function toRuleBody(values: RuleFormValues): Required<RuleCreate> {
   };
 }
 
-const LOCAL_PORT_KEYWORD_SET = new Set(
-  LOCAL_PORT_KEYWORDS.map((keyword) => keyword.toLowerCase()),
-);
 const MAX_LIST_ITEMS = 100;
 
-/** Same rules as the API: a port 1-65535, a range a-b, or a keyword. */
-export function portError(
-  ports: string[],
-  allowKeywords: boolean,
-): string | null {
+/** Same rules as the API: a port 1-65535 or a range a-b. */
+export function portError(ports: string[]): string | null {
   if (ports.length > MAX_LIST_ITEMS) return `At most ${MAX_LIST_ITEMS} ports`;
   for (const raw of ports) {
     const value = raw.trim();
-    if (allowKeywords && LOCAL_PORT_KEYWORD_SET.has(value.toLowerCase())) {
-      continue;
-    }
     const match = /^(\d{1,5})(?:\s*-\s*(\d{1,5}))?$/.exec(value);
     const start = Number(match?.[1]);
     const end = match?.[2] === undefined ? start : Number(match[2]);
@@ -85,8 +75,8 @@ export function validateRule(values: RuleFormValues) {
       : values.displayName.length > 255
         ? 'At most 255 characters'
         : null,
-    localPorts: portError(values.localPorts, true),
-    remotePorts: portError(values.remotePorts, false),
+    localPorts: portError(values.localPorts),
+    remotePorts: portError(values.remotePorts),
     edgeTraversal:
       values.edgeTraversal !== 'block' && values.direction !== 'inbound'
         ? 'Edge traversal applies to inbound rules only'
@@ -247,8 +237,7 @@ export function RuleForm({
               </div>
               <TagsInput
                 label="Local ports"
-                description={`Ports (80), ranges (5000-5010) or ${LOCAL_PORT_KEYWORDS.join(', ')}. Empty: all ports`}
-                data={LOCAL_PORT_KEYWORDS}
+                description="Ports (443) or ranges (27015-27030). Empty: all ports"
                 splitChars={[',', ' ']}
                 clearable
                 key={form.key('localPorts')}
