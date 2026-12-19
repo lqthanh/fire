@@ -74,19 +74,35 @@ Columns follow the tabs of the rule's Properties dialog. Empty lists mean "any".
 | (identity) | `id` | `-Name FIRE-<id>` |
 | General | `display_name` (unique), `description`, `enabled`, `action` (`allow` / `block`) | `-DisplayName`, `-Description`, `-Enabled`, `-Action` |
 | (new) | `direction` (`inbound` / `outbound`) | `-Direction` |
-| Programs and Services | `program`, `service` | `-Program`, `-Service` |
-| Protocols and Ports | `protocol`, `local_ports`, `remote_ports`, `icmp_types` | `-Protocol`, `-LocalPort`, `-RemotePort`, `-IcmpType` |
+| Programs and Services | none: every rule applies to all programs and services | no `-Program`, no `-Service` |
+| Protocols and Ports | `protocol` (`tcp` / `udp`), `local_ports`, `remote_ports` | `-Protocol`, `-LocalPort`, `-RemotePort` |
 | Scope | `local_address_mode`, `remote_address_mode` (`any` / `specific`) + `rule_address` rows | `-LocalAddress`, `-RemoteAddress` |
 | Advanced | `profiles`, `interface_types`, `edge_traversal` | `-Profile`, `-InterfaceType`, `-EdgeTraversalPolicy` |
 
-Checked as Windows does: ports need `tcp` or `udp`, ICMP types need `icmpv4` or `icmpv6`,
-edge traversal other than `block` needs `inbound`. Values are normalized (`17` -> `udp`,
-`0053` -> `53`, duplicates removed).
+The Programs and Services tab is left out on purpose: a program path typed on the web cannot be
+checked against the target machine, and free text passed to the command is an injection risk.
+The API rejects `program` and `service` in a body (400, unknown field).
+
+Rules are TCP or UDP only (required, no default): FIRE opens ports for web apps and game
+servers, and those are the only protocols with ports. Any, ICMP and protocol numbers are left
+out; the ICMP that networking needs (ping, path MTU discovery, IPv6 neighbor discovery) is
+already allowed by Windows' built-in Core Networking rules. A CHECK constraint keeps other
+values out of the table.
+
+Ports are numbers (`443`) or ranges (`27015-27030`) only. Windows port keywords (`RPC`,
+`RPCEPMap`, `IPHTTPSIn`, `IPHTTPSOut`, `Teredo`, `PlayToDiscovery`) are left out: they stand for
+ports Windows picks at run time for its own services, which FIRE does not manage. CHECK
+constraints keep anything but digits, `-` and `,` out of the port columns.
+
+Checked as Windows does: edge traversal other than `block` needs `inbound`. Ports are
+normalized (`0053` -> `53`, duplicates removed).
 
 ### `rule_address`: one address of a rule's Scope tab
 
-`side` is `remote` (default) or `local`; `address` is an IP, a subnet (CIDR or mask), a range
-`a-b` or a keyword (`LocalSubnet`, `DNS`, ...). Addresses are stored in canonical form
+A rule address has three fields: `ruleId`, `side` and `address`. `side` is `remote` (default)
+or `local`; `address` is an IP, a subnet (CIDR or mask) or a range `a-b`, as in Windows' "IP
+Address" dialog. Windows keywords (`LocalSubnet`, `DNS`, `DefaultGateway`, ...) are left out on
+both sides: FIRE scopes rules to known addresses. Addresses are stored in canonical form
 (`10.0.0.1/32` -> `10.0.0.1`), so `UNIQUE (rule_id, side, address)` also catches the same
 address written differently. An address can only be added on a side whose mode is `specific`
 (422 otherwise), and is deleted with its rule.
@@ -178,6 +194,26 @@ documented in OpenAPI as the `Problem` schema:
 - CORS is off unless `FIRE_API_CORS_ORIGINS` lists origins.
 - Unknown body fields are rejected (no mass assignment); sort fields are whitelisted;
   searches use bound parameters with escaped `LIKE` wildcards.
+- Every input is checked against an allow-list before it reaches the database or a firewall
+  command (patterns in `src/common/validation/text.ts` and the rule schemas):
+
+  | Input | Allowed |
+  |---|---|
+  | Rule name, `?search=` on rules | letters (any script), digits, spaces and `- _ . , : ( ) [ ] / + # @`; stored in NFC |
+  | Description | visible characters, spaces, line breaks and tabs; CRLF stored as LF |
+  | Ports | numbers and ranges (`443`, `27015-27030`) |
+  | Address, `?search=` on addresses | digits, `a-f` (IPv6), `. : / -` (then parsed strictly) |
+  | Enums, ids, paging, sort, booleans | their exact values |
+  | `If-Match` | one ETag of at most 10 digits, within the int range |
+  | `X-Request-Id` | `[\w.-]{1,128}`, else replaced |
+  | Keycloak claims | strings that fit their columns, without control characters |
+
+  Quotes, backticks, `$ ; | & < > { } \ % ! * = ~ ^ ?`, control characters (line breaks, NUL,
+  escape) and invisible format characters (zero-width spaces, right-to-left overrides) cannot
+  reach a rule name. The future command runner must still pass values as data (parameters,
+  never a command string built by concatenation): the allow-list is a second line of defense.
+- CHECK constraints keep the same rules in the database: no control characters in names and
+  descriptions, digits only in ports, canonical address characters only (no keywords).
 
 ## OpenAPI document and web client
 

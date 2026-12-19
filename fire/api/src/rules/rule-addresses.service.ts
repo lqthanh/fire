@@ -4,11 +4,12 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AuthenticationContext } from '@nestjs/authentication';
-import type { FindOptionsWhere } from 'typeorm';
+import { ILike, type FindOptionsWhere } from 'typeorm';
 import {
   BaseCrudService,
   toAuditResponse,
 } from '../common/crud/base-crud.service.js';
+import { escapeLike } from '../common/database/escape-like.js';
 import { problemBody } from '../common/http/problem.js';
 import { addressKind } from './firewall-address.js';
 import type { AddressSide, RuleAddress } from './rule-address.entity.js';
@@ -81,6 +82,9 @@ export class RuleAddressesService extends BaseCrudService<
     query: RuleAddressListQuery,
   ): FindOptionsWhere<RuleAddress> {
     return {
+      ...(query.search && {
+        address: ILike(`%${escapeLike(query.search)}%`),
+      }),
       ...(query.ruleId && { ruleId: query.ruleId }),
       ...(query.side && { side: query.side }),
       ...(query.mine && { createdBy: this.auth.requireUser().id }),

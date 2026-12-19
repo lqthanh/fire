@@ -70,5 +70,4 @@ export const KIND_LABELS: Record<RuleAddress['kind'], string> = {
   ip: 'IP',
   subnet: 'Subnet',
   range: 'Range',
-  keyword: 'Keyword',
 };

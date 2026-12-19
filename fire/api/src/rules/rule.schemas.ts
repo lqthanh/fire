@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { nameSchema, optionalTextSchema } from '../common/validation/text.js';
 import {
   auditResponseSchema,
   booleanQuerySchema,
@@ -12,78 +13,26 @@ import {
   EDGE_TRAVERSALS,
   INTERFACE_TYPES,
   PROFILES,
+  PROTOCOLS,
 } from './rule.entity.js';
 
-const PROTOCOL_NAMES: Record<string, string> = {
-  '1': 'icmpv4',
-  '6': 'tcp',
-  '17': 'udp',
-  '58': 'icmpv6',
-};
-const PORT_PROTOCOLS = ['tcp', 'udp'];
-const ICMP_PROTOCOLS = ['icmpv4', 'icmpv6'];
-
-/** Local port keywords of the Windows "Local port" list, canonical spelling. */
-export const LOCAL_PORT_KEYWORDS = [
-  'RPC',
-  'RPCEPMap',
-  'IPHTTPSIn',
-  'IPHTTPSOut',
-  'Teredo',
-  'PlayToDiscovery',
-] as const;
-const localPortKeywords = new Map(
-  LOCAL_PORT_KEYWORDS.map((k) => [k.toLowerCase(), k]),
-);
-
-/** `any`, a name, or a number; well-known numbers become names (6 -> tcp). */
-const protocolSchema = z
+/** A port (80) or a range (5000-5010). Windows port keywords are left out. */
+const portSchema = z
   .string()
   .trim()
-  .toLowerCase()
   .transform((value, ctx) => {
-    if (['any', 'tcp', 'udp', 'icmpv4', 'icmpv6'].includes(value)) return value;
-    if (/^\d{1,3}$/.test(value) && Number(value) <= 255) {
-      const number = String(Number(value));
-      return PROTOCOL_NAMES[number] ?? number;
+    const match = /^(\d{1,5})(?:\s*-\s*(\d{1,5}))?$/.exec(value);
+    const start = Number(match?.[1]);
+    const end = match?.[2] === undefined ? start : Number(match[2]);
+    if (!match || start < 1 || end > 65535 || start > end) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Invalid port "${value}": expected 1-65535 or a range a-b`,
+      });
+      return z.NEVER;
     }
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Expected any, tcp, udp, icmpv4, icmpv6 or 0-255',
-    });
-    return z.NEVER;
+    return start === end ? String(start) : `${start}-${end}`;
   });
-
-function portSchema(keywords: Map<string, string>) {
-  return z
-    .string()
-    .trim()
-    .transform((value, ctx) => {
-      const keyword = keywords.get(value.toLowerCase());
-      if (keyword) return keyword;
-      const match = /^(\d{1,5})(?:\s*-\s*(\d{1,5}))?$/.exec(value);
-      const start = Number(match?.[1]);
-      const end = match?.[2] === undefined ? start : Number(match[2]);
-      if (!match || start < 1 || end > 65535 || start > end) {
-        ctx.addIssue({
-          code: 'custom',
-          message: `Invalid port "${value}": expected 1-65535 or a range a-b`,
-        });
-        return z.NEVER;
-      }
-      return start === end ? String(start) : `${start}-${end}`;
-    });
-}
-
-const icmpTypeSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{1,3}(:\d{1,3})?$/, 'Expected "type" or "type:code"')
-  .refine(
-    (value) => value.split(':').every((n) => Number(n) <= 255),
-    'Values must be 0-255',
-  )
-  .transform((value) => value.split(':').map(Number).join(':'));
 
 /** A list without duplicates (after normalization), at most `max` items. */
 function setOf<T extends z.ZodType<string>>(item: T, max = 100) {
@@ -93,26 +42,15 @@ function setOf<T extends z.ZodType<string>>(item: T, max = 100) {
     .transform((values) => [...new Set(values)]);
 }
 
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullable()
-    .transform((value) => value || null);
-
 const ruleFields = {
-  displayName: z.string().trim().min(1).max(255),
-  description: optionalText(10_000).default(null),
+  displayName: nameSchema(255),
+  description: optionalTextSchema(10_000).default(null),
   enabled: z.boolean().default(true),
   direction: z.enum(DIRECTIONS),
   action: z.enum(ACTIONS),
-  program: optionalText(1024).default(null),
-  service: optionalText(256).default(null),
-  protocol: protocolSchema.default('any'),
-  localPorts: setOf(portSchema(localPortKeywords)).default([]),
-  remotePorts: setOf(portSchema(new Map())).default([]),
-  icmpTypes: setOf(icmpTypeSchema).default([]),
+  protocol: z.enum(PROTOCOLS),
+  localPorts: setOf(portSchema).default([]),
+  remotePorts: setOf(portSchema).default([]),
   localAddressMode: z.enum(ADDRESS_MODES).default('any'),
   remoteAddressMode: z.enum(ADDRESS_MODES).default('any'),
   profiles: setOf(z.enum(PROFILES)).default([]),
@@ -122,10 +60,6 @@ const ruleFields = {
 
 export type RuleShape = {
   direction: string;
-  protocol: string;
-  localPorts: string[];
-  remotePorts: string[];
-  icmpTypes: string[];
   edgeTraversal: string;
 };
 
@@ -137,17 +71,6 @@ export function ruleProblems(
   rule: RuleShape,
 ): { path: keyof RuleShape; message: string }[] {
   const problems: { path: keyof RuleShape; message: string }[] = [];
-  for (const path of ['localPorts', 'remotePorts'] as const) {
-    if (rule[path].length > 0 && !PORT_PROTOCOLS.includes(rule.protocol)) {
-      problems.push({ path, message: 'Ports require protocol tcp or udp' });
-    }
-  }
-  if (rule.icmpTypes.length > 0 && !ICMP_PROTOCOLS.includes(rule.protocol)) {
-    problems.push({
-      path: 'icmpTypes',
-      message: 'ICMP types require protocol icmpv4 or icmpv6',
-    });
-  }
   if (rule.edgeTraversal !== 'block' && rule.direction !== 'inbound') {
     problems.push({
       path: 'edgeTraversal',
@@ -181,12 +104,9 @@ export const ruleResponseSchema = z
     enabled: z.boolean(),
     direction: z.enum(DIRECTIONS),
     action: z.enum(ACTIONS),
-    program: z.string().nullable(),
-    service: z.string().nullable(),
-    protocol: z.string(),
+    protocol: z.enum(PROTOCOLS),
     localPorts: z.array(z.string()),
     remotePorts: z.array(z.string()),
-    icmpTypes: z.array(z.string()),
     localAddressMode: z.enum(ADDRESS_MODES),
     remoteAddressMode: z.enum(ADDRESS_MODES),
     profiles: z.array(z.enum(PROFILES)),
@@ -205,11 +125,7 @@ export const ruleListQuerySchema = listQuerySchema([
   'createdOn',
   'updatedOn',
 ]).extend({
-  search: z
-    .string()
-    .trim()
-    .min(1)
-    .max(255)
+  search: nameSchema(255)
     .optional()
     .meta({ description: 'Part of the display name' }),
   direction: z.enum(DIRECTIONS).optional(),

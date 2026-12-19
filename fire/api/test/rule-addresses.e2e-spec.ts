@@ -48,7 +48,6 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
       ['172.16.0.0/255.255.0.0', 'subnet', '172.16.0.0/16'],
       ['192.168.1.10-192.168.1.20', 'range', '192.168.1.10-192.168.1.20'],
       ['2001:DB8:0::1', 'ip', '2001:db8::1'],
-      ['localsubnet', 'keyword', 'LocalSubnet'],
     ])('registers %s as a %s, stored as %s', async (address, kind, stored) => {
       const res = await add(users.registrar, { ruleId, address }).expect(201);
       expect(res.headers.location).toBe(`/api/rule-addresses/${res.body.id}`);
@@ -87,6 +86,15 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
       ['"any" (use the rule scope instead)', { address: 'any' }],
       ['an unknown side', { address: '10.1.1.1', side: 'both' }],
       ['a malformed rule id', { address: '10.1.1.1', ruleId: 'abc' }],
+      ['a Windows keyword', { address: 'LocalSubnet' }],
+      [
+        'a Windows keyword on the local side',
+        { address: 'DNS', side: 'local' },
+      ],
+      ['a shell character', { address: '10.0.0.1;calc' }],
+      ['a quote', { address: "10.0.0.1'" }],
+      ['a line break', { address: '10.0.0.1\n10.0.0.2' }],
+      ['an empty address', { address: '   ' }],
     ])('answers 400 for %s', async (_case, body) => {
       await add(users.registrar, { ruleId, ...body }).expect(400);
     });
@@ -115,7 +123,7 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
           `/api/rule-addresses?ruleId=${ruleId}&side=remote&sort=address&limit=100`,
         )
         .expect(200);
-      expect(res.body.total).toBe(6);
+      expect(res.body.total).toBe(5);
       expect(
         res.body.items.every((a: { side: string }) => a.side === 'remote'),
       ).toBe(true);
@@ -129,6 +137,23 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
       expect(res.body.items.map((a: { address: string }) => a.address)).toEqual(
         ['203.0.113.10'],
       );
+    });
+
+    it('searches by part of the address, refusing SQL and LIKE characters', async () => {
+      const found = await t
+        .as(users.viewer)
+        .get(`/api/rule-addresses?ruleId=${ruleId}&search=192.168&sort=address`)
+        .expect(200);
+      expect(
+        found.body.items.map((a: { address: string }) => a.address),
+      ).toEqual(['192.168.1.10-192.168.1.20']);
+      // Only address characters are searchable: SQL and LIKE ones are refused.
+      for (const search of ['%', '_', "' OR '1'='1"]) {
+        await t
+          .as(users.viewer)
+          .get(`/api/rule-addresses?search=${encodeURIComponent(search)}`)
+          .expect(400);
+      }
     });
 
     it('gets one address, or 404', async () => {
@@ -167,6 +192,17 @@ describe('Rule addresses API (/api/rule-addresses)', () => {
         kind: 'subnet',
         version: 2,
       });
+    });
+
+    it('refuses a keyword through a PATCH', async () => {
+      const res = await t
+        .as(users.registrar)
+        .patch(`/api/rule-addresses/${ownId}`)
+        .send({ address: 'LocalSubnet' })
+        .expect(400);
+      expect(res.body.errors).toEqual([
+        expect.objectContaining({ field: 'address' }),
+      ]);
     });
 
     it("rejects moving an address to a rule's field it does not have", async () => {

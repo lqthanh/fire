@@ -16,7 +16,7 @@ describe('New rule page', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("shows the API's field errors on the fields and marks their tab", async () => {
+  it("shows the API's field errors on the fields and opens their tab", async () => {
     server.use(
       http.post(`${API}/api/rules`, () =>
         HttpResponse.json(
@@ -42,8 +42,50 @@ describe('New rule page', () => {
     expect(
       await screen.findByText('Please check the form'),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'Protocols and Ports' }));
-    expect(await screen.findByText('Invalid port "99999"')).toBeInTheDocument();
+    // The tab of the error opens by itself.
+    expect(
+      screen.getByRole('tab', { name: 'Protocols and Ports' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('Invalid port "99999"')).toBeVisible();
+  });
+
+  it('checks ports before calling the API and opens the tab of the first error', async () => {
+    const create = vi.fn<() => Response>();
+    server.use(http.post(`${API}/api/rules`, create));
+    const { user } = await renderApp('/rules/new', users.admin);
+    await user.click(
+      await screen.findByRole('tab', { name: 'Protocols and Ports' }),
+    );
+    await user.type(
+      screen.getByRole('combobox', { name: 'Local ports' }),
+      '99999{enter}',
+    );
+    await user.click(screen.getByRole('button', { name: 'Create rule' }));
+
+    // The open tab has an error: it stays open.
+    expect(
+      await screen.findByText(
+        'Invalid port "99999": expected 1-65535 or a range a-b',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('tab', { name: 'Protocols and Ports' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(create).not.toHaveBeenCalled();
+
+    // Fixing it does not move; the next submit opens the name's tab.
+    await user.click(screen.getByRole('combobox', { name: 'Local ports' }));
+    await user.keyboard('{Backspace}');
+    expect(screen.queryByText(/Invalid port "99999"/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('tab', { name: 'Protocols and Ports' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await user.click(screen.getByRole('button', { name: 'Create rule' }));
+    expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(await screen.findByText('Name is required')).toBeVisible();
   });
 
   it('reports a duplicate name', async () => {

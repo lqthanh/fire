@@ -67,12 +67,9 @@ export const zRule = z.object({
     enabled: z.boolean(),
     direction: z.enum(['inbound', 'outbound']),
     action: z.enum(['allow', 'block']),
-    program: z.string().nullable(),
-    service: z.string().nullable(),
-    protocol: z.string(),
+    protocol: z.enum(['tcp', 'udp']),
     localPorts: z.array(z.string()),
     remotePorts: z.array(z.string()),
-    icmpTypes: z.array(z.string()),
     localAddressMode: z.enum(['any', 'specific']),
     remoteAddressMode: z.enum(['any', 'specific']),
     profiles: z.array(z.enum([
@@ -106,17 +103,14 @@ export const zRulePage = z.object({
 });
 
 export const zRuleCreate = z.object({
-    displayName: z.string().min(1).max(255),
-    description: z.string().max(10000).nullish(),
+    displayName: z.string().min(1).max(255).regex(/^[\p{L}\p{M}\p{N} _.,:()[\]\/+#@-]+$/u),
+    description: z.string().max(10000).regex(/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}\r\n\t]*$/u).nullish(),
     enabled: z.boolean().optional().default(true),
     direction: z.enum(['inbound', 'outbound']),
     action: z.enum(['allow', 'block']),
-    program: z.string().max(1024).nullish(),
-    service: z.string().max(256).nullish(),
-    protocol: z.string().optional(),
+    protocol: z.enum(['tcp', 'udp']),
     localPorts: z.array(z.string()).max(100).optional(),
     remotePorts: z.array(z.string()).max(100).optional(),
-    icmpTypes: z.array(z.string().regex(/^\d{1,3}(:\d{1,3})?$/)).max(100).optional(),
     localAddressMode: z.enum(['any', 'specific']).optional().default('any'),
     remoteAddressMode: z.enum(['any', 'specific']).optional().default('any'),
     profiles: z.array(z.enum([
@@ -138,17 +132,14 @@ export const zRuleCreate = z.object({
 });
 
 export const zRuleUpdate = z.object({
-    displayName: z.string().min(1).max(255).optional(),
-    description: z.string().max(10000).nullish(),
+    displayName: z.string().min(1).max(255).regex(/^[\p{L}\p{M}\p{N} _.,:()[\]\/+#@-]+$/u).optional(),
+    description: z.string().max(10000).regex(/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}\r\n\t]*$/u).nullish(),
     enabled: z.boolean().optional(),
     direction: z.enum(['inbound', 'outbound']).optional(),
     action: z.enum(['allow', 'block']).optional(),
-    program: z.string().max(1024).nullish(),
-    service: z.string().max(256).nullish(),
-    protocol: z.string().optional(),
+    protocol: z.enum(['tcp', 'udp']).optional(),
     localPorts: z.array(z.string()).max(100).optional(),
     remotePorts: z.array(z.string()).max(100).optional(),
-    icmpTypes: z.array(z.string().regex(/^\d{1,3}(:\d{1,3})?$/)).max(100).optional(),
     localAddressMode: z.enum(['any', 'specific']).optional(),
     remoteAddressMode: z.enum(['any', 'specific']).optional(),
     profiles: z.array(z.enum([
@@ -178,8 +169,7 @@ export const zRuleAddress = z.object({
     kind: z.enum([
         'ip',
         'subnet',
-        'range',
-        'keyword'
+        'range'
     ]),
     createdBy: zUserRef.nullable(),
     createdOn: z.iso.datetime().regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$/),
@@ -198,12 +188,12 @@ export const zRuleAddressPage = z.object({
 export const zRuleAddressCreate = z.object({
     ruleId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
     side: z.enum(['local', 'remote']).optional().default('remote'),
-    address: z.string().max(100)
+    address: z.string().min(1).max(100).regex(/^[0-9A-Fa-f.:\/ -]+$/)
 });
 
 export const zRuleAddressUpdate = z.object({
     side: z.enum(['local', 'remote']).optional(),
-    address: z.string().max(100).optional()
+    address: z.string().min(1).max(100).regex(/^[0-9A-Fa-f.:\/ -]+$/).optional()
 });
 
 export const zGetCurrentUserResponse = zAuthUser;
@@ -221,7 +211,7 @@ export const zListRulesQuery = z.object({
     page: z.int().gte(1).lte(9007199254740991).optional().default(1),
     limit: z.int().gte(1).lte(100).optional().default(20),
     sort: z.string().optional(),
-    search: z.string().min(1).max(255).optional(),
+    search: z.string().min(1).max(255).regex(/^[\p{L}\p{M}\p{N} _.,:()[\]\/+#@-]+$/u).optional(),
     direction: z.enum(['inbound', 'outbound']).optional(),
     action: z.enum(['allow', 'block']).optional(),
     enabled: z.enum(['true', 'false']).optional()
@@ -265,6 +255,7 @@ export const zListRuleAddressesQuery = z.object({
     page: z.int().gte(1).lte(9007199254740991).optional().default(1),
     limit: z.int().gte(1).lte(100).optional().default(20),
     sort: z.string().optional(),
+    search: z.string().min(1).max(100).regex(/^[0-9A-Fa-f.:\/ -]+$/).optional(),
     ruleId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).optional(),
     side: z.enum(['local', 'remote']).optional(),
     mine: z.enum(['true', 'false']).optional()

@@ -50,12 +50,9 @@ describe('Rules API (/api/rules)', () => {
         enabled: true,
         direction: 'inbound',
         action: 'allow',
-        program: null,
-        service: null,
         protocol: 'tcp',
         localPorts: ['443', '80'],
         remotePorts: [],
-        icmpTypes: [],
         localAddressMode: 'any',
         remoteAddressMode: 'any',
         profiles: [],
@@ -75,7 +72,24 @@ describe('Rules API (/api/rules)', () => {
       });
     });
 
-    it('normalizes protocol numbers, ports and lists', async () => {
+    it('accepts names in any script and stores them in NFC', async () => {
+      const res = await t
+        .as(users.admin)
+        .post('/api/rules')
+        .send({
+          ...inbound,
+          // "Máy chủ" with a combining acute accent (NFD).
+          displayName: 'Ma\u0301y chu\u0309 game (EU-1) #2',
+          description: 'Line one\r\nLine two\twith a tab',
+        })
+        .expect(201);
+      expect(res.body.displayName).toBe(
+        'Máy chủ game (EU-1) #2'.normalize('NFC'),
+      );
+      expect(res.body.description).toBe('Line one\nLine two\twith a tab');
+    });
+
+    it('normalizes ports and lists', async () => {
       const res = await t
         .as(users.admin)
         .post('/api/rules')
@@ -83,15 +97,15 @@ describe('Rules API (/api/rules)', () => {
           displayName: 'Normalized',
           direction: 'inbound',
           action: 'block',
-          protocol: '17',
-          localPorts: ['0053', '5000 - 5010', '7-7', 'teredo', '53'],
+          protocol: 'udp',
+          localPorts: ['0053', '5000 - 5010', '7-7', '53'],
           profiles: ['domain', 'public', 'domain'],
           description: '   ',
         })
         .expect(201);
       expect(res.body).toMatchObject({
         protocol: 'udp',
-        localPorts: ['53', '5000-5010', '7', 'Teredo'],
+        localPorts: ['53', '5000-5010', '7'],
         profiles: ['domain', 'public'],
         description: null,
       });
@@ -99,6 +113,14 @@ describe('Rules API (/api/rules)', () => {
 
     it.each([
       ['an unknown field', { ...inbound, displayName: 'x1', id: 'abc' }],
+      [
+        'a program (rules apply to all programs)',
+        { ...inbound, displayName: 'x1p', program: 'C:\\app.exe' },
+      ],
+      [
+        'a service (rules apply to all services)',
+        { ...inbound, displayName: 'x1s', service: 'Spooler' },
+      ],
       ['a missing direction', { displayName: 'x2', action: 'allow' }],
       [
         'an invalid enum value',
@@ -113,17 +135,22 @@ describe('Rules API (/api/rules)', () => {
         { ...inbound, displayName: 'x5', localPorts: ['90-80'] },
       ],
       [
-        'ports without tcp or udp',
-        { ...inbound, displayName: 'x6', protocol: 'any' },
+        'a Windows port keyword (ports are typed as numbers)',
+        { ...inbound, displayName: 'x5b', localPorts: ['RPC'] },
       ],
       [
-        'ICMP types without an ICMP protocol',
-        {
-          displayName: 'x7',
-          direction: 'inbound',
-          action: 'allow',
-          icmpTypes: ['8'],
-        },
+        'a missing protocol',
+        { ...inbound, displayName: 'x6', protocol: undefined },
+      ],
+      ['protocol any', { ...inbound, displayName: 'x6a', protocol: 'any' }],
+      [
+        'protocol icmpv4',
+        { ...inbound, displayName: 'x6b', protocol: 'icmpv4' },
+      ],
+      ['a protocol number', { ...inbound, displayName: 'x6c', protocol: '6' }],
+      [
+        'ICMP types (not supported)',
+        { ...inbound, displayName: 'x7', icmpTypes: ['8'] },
       ],
       [
         'edge traversal on an outbound rule',
@@ -135,6 +162,7 @@ describe('Rules API (/api/rules)', () => {
         },
       ],
       ['an empty display name', { ...inbound, displayName: ' ' }],
+      ['a quote in the display name', { ...inbound, displayName: "Web 'x'" }],
     ])('answers 400 for %s', async (_case, body) => {
       const res = await t
         .as(users.admin)
@@ -169,7 +197,7 @@ describe('Rules API (/api/rules)', () => {
         await t
           .as(users.admin)
           .post('/api/rules')
-          .send({ displayName, direction, action, enabled })
+          .send({ displayName, direction, action, enabled, protocol: 'tcp' })
           .expect(201);
       }
     });
@@ -204,12 +232,8 @@ describe('Rules API (/api/rules)', () => {
       ).toEqual(['List C']);
     });
 
-    it('treats LIKE wildcards in search literally', async () => {
-      const res = await t
-        .as(users.viewer)
-        .get('/api/rules?search=%25')
-        .expect(200);
-      expect(res.body.total).toBe(0);
+    it('refuses a search with characters a name cannot have', async () => {
+      await t.as(users.viewer).get('/api/rules?search=%25').expect(400);
     });
 
     it('answers 400 for invalid query parameters', async () => {
@@ -286,22 +310,41 @@ describe('Rules API (/api/rules)', () => {
     });
 
     it('checks cross-field rules against the stored row', async () => {
-      // The rule has ports: switching to ICMP alone would leave them invalid.
+      await t
+        .as(users.admin)
+        .patch(`/api/rules/${id}`)
+        .send({ edgeTraversal: 'allow' })
+        .expect(200);
+      // Edge traversal is set: switching the direction alone would leave it invalid.
       const res = await t
         .as(users.admin)
         .patch(`/api/rules/${id}`)
-        .send({ protocol: 'icmpv4' })
+        .send({ direction: 'outbound' })
         .expect(400);
       expect(res.body.errors).toContainEqual({
         location: 'body',
-        field: 'localPorts',
-        message: 'Ports require protocol tcp or udp',
+        field: 'edgeTraversal',
+        message: 'Edge traversal applies to inbound rules only',
       });
       await t
         .as(users.admin)
         .patch(`/api/rules/${id}`)
-        .send({ protocol: 'icmpv4', localPorts: [], icmpTypes: ['8', '3:4'] })
+        .send({ direction: 'outbound', edgeTraversal: 'block' })
         .expect(200);
+    });
+
+    it('only switches between tcp and udp', async () => {
+      await t
+        .as(users.admin)
+        .patch(`/api/rules/${id}`)
+        .send({ protocol: 'icmpv4' })
+        .expect(400);
+      const res = await t
+        .as(users.admin)
+        .patch(`/api/rules/${id}`)
+        .send({ protocol: 'udp' })
+        .expect(200);
+      expect(res.body.protocol).toBe('udp');
     });
 
     it('answers 400 for an empty body or null, 403 without the role, 404 when missing', async () => {

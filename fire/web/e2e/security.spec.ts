@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createRule } from './support/rules';
+import { createRule, unique } from './support/rules';
 import { signIn } from './support/session';
 import { users } from './support/users';
 
@@ -45,31 +45,41 @@ test.describe('Security', () => {
     expect(page.url()).not.toContain('state=');
   });
 
+  // The API side is covered by fire-api's security e2e tests.
+  test('refuses markup in a rule name', async ({ page }) => {
+    await signIn(page, users.admin, '/rules/new');
+    await page
+      .getByRole('textbox', { name: 'Name' })
+      .fill('<img src=x onerror="window.xssFired=1">');
+    await page.getByRole('button', { name: 'Create rule' }).click();
+    await expect(page.getByText(/^Use only letters, digits/)).toBeVisible();
+  });
+
   test('renders user-supplied text as text (no stored XSS)', async ({
     page,
   }) => {
     const payload = `<img src=x onerror="window.xssFired=1"> ${Date.now()}`;
-    await signIn(page, users.admin);
-    await createRule(page, { name: payload });
-    await expect(
-      page.getByRole('heading', { name: payload, level: 2 }),
-    ).toBeVisible();
-    await page.goto(`/rules?search=${encodeURIComponent(payload)}`);
-    await expect(page.getByRole('link', { name: payload })).toBeVisible();
+    const name = unique('Markup');
+    await signIn(page, users.admin, '/rules/new');
+    await page.getByRole('textbox', { name: 'Name' }).fill(name);
+    await page.getByRole('textbox', { name: 'Description' }).fill(payload);
+    await page.getByRole('button', { name: 'Create rule' }).click();
+    await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+    await expect(page.getByText(payload)).toBeVisible();
     expect(
       await page.evaluate(() => (window as { xssFired?: number }).xssFired),
     ).toBeUndefined();
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
   });
 
-  test('ignores script in the URL', async ({ page }) => {
+  test('drops script from the URL search', async ({ page }) => {
     await signIn(page, users.viewer);
     await page.goto(
       '/rules?search=%3Cscript%3Ewindow.xssFired%3D1%3C%2Fscript%3E',
     );
     await expect(
       page.getByRole('textbox', { name: 'Search by name' }),
-    ).toHaveValue('<script>window.xssFired=1</script>');
+    ).toHaveValue('');
     expect(
       await page.evaluate(() => (window as { xssFired?: number }).xssFired),
     ).toBeUndefined();

@@ -21,6 +21,33 @@ export interface KeycloakClaims extends JWTPayload {
 
 const CHALLENGE = 'Bearer realm="fire-api"';
 
+/** Visible characters and spaces: no control or invisible format characters. */
+const CLAIM_PATTERN = /^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
+
+/** A claim as text, or null when it is not a clean string of at most `max`. */
+function claimText(
+  value: unknown,
+  max: number,
+  pattern = CLAIM_PATTERN,
+): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  return text.length > 0 &&
+    text.length <= max &&
+    CLAIM_PATTERN.test(text) &&
+    pattern.test(text)
+    ? text
+    : null;
+}
+
+/** Role names: strings only, so a malformed claim grants nothing. */
+function roleList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((role): role is string => typeof role === 'string')
+    : [];
+}
+
 /**
  * Maps verified Keycloak access-token claims to the caller.
  * Returns `null` for anything that is not an access token with a subject.
@@ -32,14 +59,19 @@ export function toAuthUser(
   // Keycloak marks access tokens with typ "Bearer"; ID and refresh tokens are refused.
   if (!claims.sub || claims.typ !== 'Bearer') return null;
 
-  const realmRoles = claims.realm_access?.roles ?? [];
-  const clientRoles = claims.resource_access?.[audience]?.roles ?? [];
+  // The token is signed, but its claims still land in the database and in
+  // responses: keep only well-formed strings that fit their columns.
+  const id = claimText(claims.sub, 255);
+  if (!id) return null;
+
+  const realmRoles = roleList(claims.realm_access?.roles);
+  const clientRoles = roleList(claims.resource_access?.[audience]?.roles);
 
   return {
-    id: claims.sub,
-    username: claims.preferred_username ?? claims.sub,
-    email: claims.email ?? null,
-    name: claims.name ?? null,
+    id,
+    username: claimText(claims.preferred_username, 255) ?? id,
+    email: claimText(claims.email, 320, EMAIL_PATTERN),
+    name: claimText(claims.name, 255),
     roles: [...new Set([...realmRoles, ...clientRoles])],
   };
 }

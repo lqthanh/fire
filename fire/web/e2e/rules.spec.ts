@@ -26,17 +26,52 @@ test.describe('Rules CRUD', () => {
     await expect(page.getByText('1–1 of 1')).toBeVisible();
   });
 
-  test('field errors from the API show on the field', async ({ page }) => {
+  test('an invalid port is caught in the form, on its tab', async ({
+    page,
+  }) => {
     await signIn(page, users.admin, '/rules/new');
-    await page.getByRole('textbox', { name: 'Name' }).fill(unique('Bad ports'));
     await page.getByRole('tab', { name: 'Protocols and Ports' }).click();
-    await page.getByRole('combobox', { name: 'Protocol type' }).fill('tcp');
-    await page.keyboard.press('Escape');
     await fillTags(page, 'Local ports', ['99999']);
+    await page.getByRole('button', { name: 'Create rule' }).click();
+    await expect(page.getByText(/Invalid port "99999"/)).toBeVisible();
+
+    // Fixed: the next refusal opens the tab of the missing name.
+    await page.getByRole('combobox', { name: 'Local ports' }).click();
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Create rule' }).click();
+    await expect(page.getByRole('tab', { name: 'General' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByText('Name is required')).toBeVisible();
+  });
+
+  test('field errors from the API show on the field and open its tab', async ({
+    page,
+  }) => {
+    await signIn(page, users.admin, '/rules/new');
+    await page.getByRole('textbox', { name: 'Name' }).fill(unique('Long text'));
+    // The form caps the description at 10000 characters, so a longer one
+    // can only come from another client: send it on the way out and let the
+    // real API refuse it.
+    await page.route('**/api/rules', (route) =>
+      route.continue({
+        postData: JSON.stringify({
+          ...route.request().postDataJSON(),
+          description: 'x'.repeat(10_001),
+        }),
+      }),
+    );
+    await page.getByRole('tab', { name: 'Protocols and Ports' }).click();
     await page.getByRole('button', { name: 'Create rule' }).click();
 
     await expect(page.getByText('Please check the form')).toBeVisible();
-    await expect(page.getByText(/Invalid port "99999"/)).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'General' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByText(/10000/)).toBeVisible();
     await expect(page).toHaveURL(/\/rules\/new$/);
   });
 

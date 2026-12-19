@@ -22,8 +22,10 @@ import { usePermissions } from '../../auth/permissions';
 import { SortableTh, TablePagination } from '../../components/data-table';
 import { PageHeader } from '../../components/page-header';
 import { QueryState } from '../../components/query-state';
+import { SearchInput } from '../../components/search-input';
+import { ADDRESS_CHARS_MESSAGE, hasAddressChars } from '../../lib/input-rules';
 import { AddressActions, KIND_LABELS } from './address-actions';
-import { AddressFormModal } from './address-form-modal';
+import { AddressFormModal, RulePicker } from './address-form-modal';
 import { oneOf } from '../../lib/one-of';
 import type { AddressesSearch } from './addresses-search';
 import { AnchorLink } from '../../components/links';
@@ -40,6 +42,7 @@ export function AddressesPage({ search }: { search: AddressesSearch }) {
         page: search.page,
         limit: search.limit,
         sort: search.sort || '-createdOn',
+        search: search.search,
         side: search.side,
         mine: search.mine ? 'true' : undefined,
         ruleId: search.ruleId,
@@ -69,10 +72,24 @@ export function AddressesPage({ search }: { search: AddressesSearch }) {
       />
       <Paper withBorder p="md">
         <Group mb="md">
-          {search.ruleId && (
+          <SearchInput
+            label="Search addresses"
+            defaultValue={search.search}
+            maxLength={100}
+            check={(text) =>
+              hasAddressChars(text) ? null : ADDRESS_CHARS_MESSAGE
+            }
+            onSearch={(text) => setSearch({ search: text })}
+          />
+          {search.ruleId ? (
             <RuleFilterChip
               ruleId={search.ruleId}
               onClear={() => setSearch({ ruleId: undefined })}
+            />
+          ) : (
+            <RulePicker
+              value=""
+              onChange={(ruleId) => setSearch({ ruleId: ruleId || undefined })}
             />
           )}
           <Select

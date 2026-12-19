@@ -1,5 +1,4 @@
 import {
-  Autocomplete,
   Button,
   Checkbox,
   Group,
@@ -15,32 +14,34 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useForm, type UseFormReturnType } from '@mantine/form';
+import { useState } from 'react';
 import type { RuleCreate } from '../../api/generated';
+import {
+  hasNameChars,
+  hasTextChars,
+  NAME_CHARS_MESSAGE,
+  NAME_HINT,
+  TEXT_CHARS_MESSAGE,
+} from '../../lib/input-rules';
 import {
   ACTION_OPTIONS,
   DIRECTION_OPTIONS,
   EDGE_TRAVERSAL_OPTIONS,
-  ICMP_PROTOCOLS,
   INTERFACE_TYPE_OPTIONS,
-  LOCAL_PORT_KEYWORDS,
   NEW_RULE,
-  PORT_PROTOCOLS,
   PROFILE_OPTIONS,
   PROTOCOL_OPTIONS,
 } from './rule-options';
 
 /** The form edits text inputs as strings; the API takes null for "none". */
-export type RuleFormValues = Omit<
-  Required<RuleCreate>,
-  'description' | 'program' | 'service'
-> & { description: string; program: string; service: string };
+export type RuleFormValues = Omit<Required<RuleCreate>, 'description'> & {
+  description: string;
+};
 
 export function toFormValues(rule: Required<RuleCreate>): RuleFormValues {
   return {
     ...rule,
     description: rule.description ?? '',
-    program: rule.program ?? '',
-    service: rule.service ?? '',
   };
 }
 
@@ -50,35 +51,46 @@ export function toRuleBody(values: RuleFormValues): Required<RuleCreate> {
     ...values,
     displayName: values.displayName.trim(),
     description: text(values.description),
-    program: text(values.program),
-    service: text(values.service),
   };
 }
 
+const MAX_LIST_ITEMS = 100;
+
+/** Same rules as the API: a port 1-65535 or a range a-b. */
+export function portError(ports: string[]): string | null {
+  if (ports.length > MAX_LIST_ITEMS) return `At most ${MAX_LIST_ITEMS} ports`;
+  for (const raw of ports) {
+    const value = raw.trim();
+    const match = /^(\d{1,5})(?:\s*-\s*(\d{1,5}))?$/.exec(value);
+    const start = Number(match?.[1]);
+    const end = match?.[2] === undefined ? start : Number(match[2]);
+    if (!match || start < 1 || end > 65535 || start > end) {
+      return `Invalid port "${value}": expected 1-65535 or a range a-b`;
+    }
+  }
+  return null;
+}
+
+function nameError(value: string): string | null {
+  const name = value.trim();
+  if (!name) return 'Name is required';
+  if (name.length > 255) return 'At most 255 characters';
+  return hasNameChars(name) ? null : NAME_CHARS_MESSAGE;
+}
+
 /**
- * Client-side checks for quick feedback; the API runs the same rules (and
- * more, e.g. port syntax) and its field errors land on the same inputs.
+ * Client-side checks for quick feedback; the API runs the same rules and its
+ * field errors land on the same inputs.
  */
 export function validateRule(values: RuleFormValues) {
-  const portsAllowed = PORT_PROTOCOLS.includes(values.protocol);
   return {
-    displayName: !values.displayName.trim()
-      ? 'Name is required'
-      : values.displayName.length > 255
-        ? 'At most 255 characters'
+    displayName: nameError(values.displayName),
+    description:
+      values.description.trim() && !hasTextChars(values.description.trim())
+        ? TEXT_CHARS_MESSAGE
         : null,
-    localPorts:
-      values.localPorts.length > 0 && !portsAllowed
-        ? 'Ports require protocol TCP or UDP'
-        : null,
-    remotePorts:
-      values.remotePorts.length > 0 && !portsAllowed
-        ? 'Ports require protocol TCP or UDP'
-        : null,
-    icmpTypes:
-      values.icmpTypes.length > 0 && !ICMP_PROTOCOLS.includes(values.protocol)
-        ? 'ICMP types require protocol ICMPv4 or ICMPv6'
-        : null,
+    localPorts: portError(values.localPorts),
+    remotePorts: portError(values.remotePorts),
     edgeTraversal:
       values.edgeTraversal !== 'block' && values.direction !== 'inbound'
         ? 'Edge traversal applies to inbound rules only'
@@ -94,19 +106,16 @@ export function useRuleForm(initial: Required<RuleCreate> = NEW_RULE) {
   });
 }
 
-/** Which tab holds each field, to open the tab of the first error. */
+/** Which tab holds each field, in tab order, to open the tab of an error. */
 const FIELD_TABS: Record<string, string> = {
   displayName: 'general',
   description: 'general',
   enabled: 'general',
   direction: 'general',
   action: 'general',
-  program: 'programs',
-  service: 'programs',
   protocol: 'protocols',
   localPorts: 'protocols',
   remotePorts: 'protocols',
-  icmpTypes: 'protocols',
   localAddressMode: 'scope',
   remoteAddressMode: 'scope',
   profiles: 'advanced',
@@ -131,11 +140,29 @@ export function RuleForm({
   submitLabel,
 }: RuleFormProps) {
   const values = form.getValues();
-  const portsAllowed = PORT_PROTOCOLS.includes(values.protocol);
-  const icmpAllowed = ICMP_PROTOCOLS.includes(values.protocol);
   const errorTabs = new Set(
     Object.keys(form.errors).map((field) => FIELD_TABS[field]),
   );
+
+  // When the form is refused (client checks on submit, or field errors from
+  // the API) and the open tab shows none of the errors, open the tab of the
+  // first one. Fixing an error never moves the user.
+  const [openTab, setOpenTab] = useState<string | null>('general');
+  const openFirstErrorTab = (errors: Record<string, unknown>) => {
+    const fields = Object.keys(errors).filter((field) => errors[field]);
+    if (fields.some((field) => FIELD_TABS[field] === openTab)) return;
+    const first = Object.keys(FIELD_TABS).find((f) => fields.includes(f));
+    if (first) setOpenTab(FIELD_TABS[first] ?? null);
+  };
+  const errorFields = Object.keys(form.errors).filter((f) => form.errors[f]);
+  const [seenErrors, setSeenErrors] = useState(errorFields);
+  if (errorFields.join() !== seenErrors.join()) {
+    setSeenErrors(errorFields);
+    // New fields with errors outside a submit: the API answered.
+    if (errorFields.some((field) => !seenErrors.includes(field))) {
+      openFirstErrorTab(form.errors);
+    }
+  }
   const tabLabel = (tab: string, label: string) => (
     <Text span c={errorTabs.has(tab) ? 'red' : undefined} size="sm">
       {label}
@@ -143,15 +170,12 @@ export function RuleForm({
   );
 
   return (
-    <form onSubmit={form.onSubmit(onSubmit)} noValidate>
+    <form onSubmit={form.onSubmit(onSubmit, openFirstErrorTab)} noValidate>
       <Paper withBorder p="md">
-        <Tabs defaultValue="general" keepMounted>
+        <Tabs value={openTab} onChange={setOpenTab} keepMounted>
           <Tabs.List mb="md">
             <Tabs.Tab value="general">
               {tabLabel('general', 'General')}
-            </Tabs.Tab>
-            <Tabs.Tab value="programs">
-              {tabLabel('programs', 'Programs and Services')}
             </Tabs.Tab>
             <Tabs.Tab value="protocols">
               {tabLabel('protocols', 'Protocols and Ports')}
@@ -166,7 +190,7 @@ export function RuleForm({
             <Stack>
               <TextInput
                 label="Name"
-                description="Shown as the rule's name in Windows (DisplayName)"
+                description={`Shown as the rule's name in Windows (DisplayName). Use ${NAME_HINT}`}
                 withAsterisk
                 maxLength={255}
                 key={form.key('displayName')}
@@ -209,41 +233,25 @@ export function RuleForm({
             </Stack>
           </Tabs.Panel>
 
-          <Tabs.Panel value="programs">
-            <Stack>
-              <TextInput
-                label="Program"
-                description="Full path of the program; leave empty for all programs"
-                placeholder="%SystemRoot%\System32\svchost.exe"
-                maxLength={1024}
-                key={form.key('program')}
-                {...form.getInputProps('program')}
-              />
-              <TextInput
-                label="Service"
-                description="Short name of a Windows service; leave empty for all programs and services"
-                placeholder="Dnscache"
-                maxLength={256}
-                key={form.key('service')}
-                {...form.getInputProps('service')}
-              />
-            </Stack>
-          </Tabs.Panel>
-
           <Tabs.Panel value="protocols">
             <Stack>
-              <Autocomplete
-                label="Protocol type"
-                description="any, tcp, udp, icmpv4, icmpv6 or a protocol number from 0 to 255"
-                data={PROTOCOL_OPTIONS.map((option) => option.value)}
-                key={form.key('protocol')}
-                {...form.getInputProps('protocol')}
-              />
+              <div>
+                <Text size="sm" fw={500} id="rule-protocol-label">
+                  Protocol type
+                </Text>
+                <Text size="xs" c="dimmed" mb={4}>
+                  FIRE manages TCP and UDP rules only.
+                </Text>
+                <SegmentedControl
+                  aria-labelledby="rule-protocol-label"
+                  data={PROTOCOL_OPTIONS}
+                  key={form.key('protocol')}
+                  {...form.getInputProps('protocol')}
+                />
+              </div>
               <TagsInput
                 label="Local ports"
-                description={`Ports (80), ranges (5000-5010) or ${LOCAL_PORT_KEYWORDS.join(', ')}. Empty: all ports`}
-                data={LOCAL_PORT_KEYWORDS}
-                disabled={!portsAllowed && values.localPorts.length === 0}
+                description="Ports (443) or ranges (27015-27030). Empty: all ports"
                 splitChars={[',', ' ']}
                 clearable
                 key={form.key('localPorts')}
@@ -252,20 +260,10 @@ export function RuleForm({
               <TagsInput
                 label="Remote ports"
                 description="Ports (443) or ranges (1024-65535). Empty: all ports"
-                disabled={!portsAllowed && values.remotePorts.length === 0}
                 splitChars={[',', ' ']}
                 clearable
                 key={form.key('remotePorts')}
                 {...form.getInputProps('remotePorts')}
-              />
-              <TagsInput
-                label="ICMP types"
-                description='A type ("8") or type:code ("3:4"). Empty: all types'
-                disabled={!icmpAllowed && values.icmpTypes.length === 0}
-                splitChars={[',', ' ']}
-                clearable
-                key={form.key('icmpTypes')}
-                {...form.getInputProps('icmpTypes')}
               />
             </Stack>
           </Tabs.Panel>

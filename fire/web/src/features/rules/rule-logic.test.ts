@@ -1,6 +1,6 @@
 import { aRule } from '../../test/fixtures';
 import { changedFields, toRuleValues } from './rule-diff';
-import { toFormValues, toRuleBody, validateRule } from './rule-form';
+import { portError, toFormValues, toRuleBody, validateRule } from './rule-form';
 import { NEW_RULE } from './rule-options';
 
 describe('rule form logic', () => {
@@ -9,13 +9,11 @@ describe('rule form logic', () => {
       ...toFormValues(NEW_RULE),
       displayName: '  Web  ',
       description: '   ',
-      program: 'C:\\app.exe',
     });
-    expect(body).toMatchObject({
-      displayName: 'Web',
-      description: null,
-      program: 'C:\\app.exe',
-    });
+    expect(body).toMatchObject({ displayName: 'Web', description: null });
+    // Rules apply to all programs and services: nothing to send.
+    expect(body).not.toHaveProperty('program');
+    expect(body).not.toHaveProperty('service');
   });
 
   it('checks the cross-field rules Windows enforces', () => {
@@ -23,18 +21,51 @@ describe('rule form logic', () => {
       ...toFormValues(NEW_RULE),
       displayName: '',
       direction: 'outbound',
-      protocol: 'any',
       localPorts: ['80'],
-      icmpTypes: ['8'],
       edgeTraversal: 'allow',
     });
     expect(errors).toEqual({
       displayName: 'Name is required',
-      localPorts: 'Ports require protocol TCP or UDP',
+      description: null,
+      localPorts: null,
       remotePorts: null,
-      icmpTypes: 'ICMP types require protocol ICMPv4 or ICMPv6',
       edgeTraversal: 'Edge traversal applies to inbound rules only',
     });
+  });
+
+  it.each([
+    ['80', null],
+    ['5000 - 5010', null],
+    ['RPC', 'Invalid port "RPC": expected 1-65535 or a range a-b'],
+    ['0', 'Invalid port "0": expected 1-65535 or a range a-b'],
+    ['65536', 'Invalid port "65536": expected 1-65535 or a range a-b'],
+    ['10-5', 'Invalid port "10-5": expected 1-65535 or a range a-b'],
+    ['http', 'Invalid port "http": expected 1-65535 or a range a-b'],
+  ])('checks port %j like the API', (port, error) => {
+    expect(portError([port])).toBe(error);
+  });
+
+  it.each([
+    ["Web 'x'"],
+    ['Web $(calc)'],
+    ['Web; calc'],
+    ['Web\nnext'],
+    ['Web\u200b'],
+    ['Web\u202eexe'],
+  ])('refuses the name %j, as the API does', (displayName) => {
+    expect(
+      validateRule({ ...toFormValues(NEW_RULE), displayName }).displayName,
+    ).toMatch(/^Use only letters, digits/);
+  });
+
+  it('accepts names in any script and refuses control characters in a description', () => {
+    const errors = validateRule({
+      ...toFormValues(NEW_RULE),
+      displayName: 'Máy chủ game (EU-1) #2',
+      description: 'Line one\nLine two\u001b[2J',
+    });
+    expect(errors.displayName).toBeNull();
+    expect(errors.description).toMatch(/no control or invisible characters/);
   });
 
   it('accepts a valid rule', () => {

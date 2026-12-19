@@ -202,7 +202,8 @@
               "description": "Part of the display name",
               "type": "string",
               "minLength": 1,
-              "maxLength": 255
+              "maxLength": 255,
+              "pattern": "^[\\p{L}\\p{M}\\p{N} _.,:()[\\]/+#@-]+$"
             }
           },
           {
@@ -780,6 +781,19 @@
             "schema": {
               "description": "Comma-separated fields, prefix with \"-\" for descending. Allowed: address, side, createdOn",
               "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Part of the address",
+            "schema": {
+              "description": "Part of the address",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[0-9A-Fa-f.:/ -]+$"
             }
           },
           {
@@ -1616,16 +1630,12 @@
               "block"
             ]
           },
-          "program": {
-            "nullable": true,
-            "type": "string"
-          },
-          "service": {
-            "nullable": true,
-            "type": "string"
-          },
           "protocol": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "tcp",
+              "udp"
+            ]
           },
           "localPorts": {
             "type": "array",
@@ -1634,12 +1644,6 @@
             }
           },
           "remotePorts": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "icmpTypes": {
             "type": "array",
             "items": {
               "type": "string"
@@ -1729,12 +1733,9 @@
           "enabled",
           "direction",
           "action",
-          "program",
-          "service",
           "protocol",
           "localPorts",
           "remotePorts",
-          "icmpTypes",
           "localAddressMode",
           "remoteAddressMode",
           "profiles",
@@ -1776,12 +1777,14 @@
           "displayName": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[\\p{L}\\p{M}\\p{N} _.,:()[\\]/+#@-]+$"
           },
           "description": {
             "nullable": true,
             "type": "string",
-            "maxLength": 10000
+            "maxLength": 10000,
+            "pattern": "^[\\p{L}\\p{M}\\p{N}\\p{P}\\p{S}\\p{Zs}\\r\\n\\t]*$"
           },
           "enabled": {
             "default": true,
@@ -1801,18 +1804,12 @@
               "block"
             ]
           },
-          "program": {
-            "nullable": true,
-            "type": "string",
-            "maxLength": 1024
-          },
-          "service": {
-            "nullable": true,
-            "type": "string",
-            "maxLength": 256
-          },
           "protocol": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "tcp",
+              "udp"
+            ]
           },
           "localPorts": {
             "maxItems": 100,
@@ -1826,14 +1823,6 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
-          },
-          "icmpTypes": {
-            "maxItems": 100,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^\\d{1,3}(:\\d{1,3})?$"
             }
           },
           "localAddressMode": {
@@ -1890,7 +1879,8 @@
         "required": [
           "displayName",
           "direction",
-          "action"
+          "action",
+          "protocol"
         ],
         "additionalProperties": false
       },
@@ -1900,12 +1890,14 @@
           "displayName": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 255
+            "maxLength": 255,
+            "pattern": "^[\\p{L}\\p{M}\\p{N} _.,:()[\\]/+#@-]+$"
           },
           "description": {
             "nullable": true,
             "type": "string",
-            "maxLength": 10000
+            "maxLength": 10000,
+            "pattern": "^[\\p{L}\\p{M}\\p{N}\\p{P}\\p{S}\\p{Zs}\\r\\n\\t]*$"
           },
           "enabled": {
             "type": "boolean"
@@ -1924,18 +1916,12 @@
               "block"
             ]
           },
-          "program": {
-            "nullable": true,
-            "type": "string",
-            "maxLength": 1024
-          },
-          "service": {
-            "nullable": true,
-            "type": "string",
-            "maxLength": 256
-          },
           "protocol": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "tcp",
+              "udp"
+            ]
           },
           "localPorts": {
             "maxItems": 100,
@@ -1949,14 +1935,6 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
-          },
-          "icmpTypes": {
-            "maxItems": 100,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^\\d{1,3}(:\\d{1,3})?$"
             }
           },
           "localAddressMode": {
@@ -2074,8 +2052,7 @@
             "enum": [
               "ip",
               "subnet",
-              "range",
-              "keyword"
+              "range"
             ]
           },
           "createdBy": {
@@ -2142,9 +2119,11 @@
             ]
           },
           "address": {
-            "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0), a range (10.0.0.1-10.0.0.50) or a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet, ...)",
+            "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0) or a range (10.0.0.1-10.0.0.50)",
             "type": "string",
-            "maxLength": 100
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[0-9A-Fa-f.:/ -]+$"
           }
         },
         "required": [
@@ -2164,9 +2143,11 @@
             ]
           },
           "address": {
-            "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0), a range (10.0.0.1-10.0.0.50) or a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet, ...)",
+            "description": "An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0) or a range (10.0.0.1-10.0.0.50)",
             "type": "string",
-            "maxLength": 100
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[0-9A-Fa-f.:/ -]+$"
           }
         },
         "additionalProperties": false

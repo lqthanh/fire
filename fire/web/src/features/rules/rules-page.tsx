@@ -1,15 +1,13 @@
 import {
   ActionIcon,
-  Group,
   Paper,
   Select,
+  SimpleGrid,
   Table,
   Text,
-  TextInput,
   Tooltip,
 } from '@mantine/core';
-import { useDebouncedCallback } from '@mantine/hooks';
-import { IconPlus, IconSearch, IconTrash } from '@tabler/icons-react';
+import { IconPlus, IconTrash } from '@tabler/icons-react';
 import {
   keepPreviousData,
   useQuery,
@@ -27,6 +25,8 @@ import { confirm } from '../../components/confirm';
 import { SortableTh, TablePagination } from '../../components/data-table';
 import { PageHeader } from '../../components/page-header';
 import { QueryState } from '../../components/query-state';
+import { SearchInput } from '../../components/search-input';
+import { hasNameChars, NAME_CHARS_MESSAGE } from '../../lib/input-rules';
 import { oneOf } from '../../lib/one-of';
 import { useApiMutation } from '../../lib/use-api-mutation';
 import { ActionBadge, DirectionBadge, EnabledBadge } from './rule-badges';
@@ -49,10 +49,6 @@ export function RulesPage({ search }: RulesPageProps) {
 
   const setSearch = (change: Partial<RulesSearch>) =>
     void navigate({ search: (prev) => ({ ...prev, page: 1, ...change }) });
-  const setText = useDebouncedCallback(
-    (text: string) => setSearch({ search: text || undefined }),
-    300,
-  );
 
   const remove = useApiMutation(deleteRuleMutation(), {
     success: 'Rule deleted',
@@ -91,14 +87,13 @@ export function RulesPage({ search }: RulesPageProps) {
         }
       />
       <Paper withBorder p="md">
-        <Group mb="md" grow preventGrowOverflow={false} wrap="wrap">
-          <TextInput
-            aria-label="Search by name"
-            placeholder="Search by name"
-            leftSection={<IconSearch size={16} />}
-            defaultValue={search.search ?? ''}
-            onChange={(event) => setText(event.currentTarget.value)}
-            miw={220}
+        <SimpleGrid mb="md" cols={{ base: 1, sm: 2, lg: 4 }}>
+          <SearchInput
+            label="Search by name"
+            defaultValue={search.search}
+            maxLength={255}
+            check={(text) => (hasNameChars(text) ? null : NAME_CHARS_MESSAGE)}
+            onSearch={(text) => setSearch({ search: text })}
           />
           <Select
             aria-label="Direction"
@@ -145,7 +140,7 @@ export function RulesPage({ search }: RulesPageProps) {
             }
             clearable
           />
-        </Group>
+        </SimpleGrid>
 
         <QueryState query={rules}>
           {(page) => (
@@ -224,11 +219,7 @@ export function RulesPage({ search }: RulesPageProps) {
                         <Table.Td>
                           <ActionBadge action={rule.action} />
                         </Table.Td>
-                        <Table.Td>
-                          {rule.protocol === 'any'
-                            ? 'Any'
-                            : rule.protocol.toUpperCase()}
-                        </Table.Td>
+                        <Table.Td>{rule.protocol.toUpperCase()}</Table.Td>
                         <Table.Td>
                           <Text size="sm" lineClamp={1}>
                             {listOrAny(rule.localPorts)}

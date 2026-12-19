@@ -95,12 +95,9 @@ export type Rule = {
     enabled: boolean;
     direction: 'inbound' | 'outbound';
     action: 'allow' | 'block';
-    program: string | null;
-    service: string | null;
-    protocol: string;
+    protocol: 'tcp' | 'udp';
     localPorts: Array<string>;
     remotePorts: Array<string>;
-    icmpTypes: Array<string>;
     localAddressMode: 'any' | 'specific';
     remoteAddressMode: 'any' | 'specific';
     profiles: Array<'domain' | 'private' | 'public'>;
@@ -125,12 +122,9 @@ export type RuleCreate = {
     enabled?: boolean;
     direction: 'inbound' | 'outbound';
     action: 'allow' | 'block';
-    program?: string | null;
-    service?: string | null;
-    protocol?: string;
+    protocol: 'tcp' | 'udp';
     localPorts?: Array<string>;
     remotePorts?: Array<string>;
-    icmpTypes?: Array<string>;
     localAddressMode?: 'any' | 'specific';
     remoteAddressMode?: 'any' | 'specific';
     profiles?: Array<'domain' | 'private' | 'public'>;
@@ -144,12 +138,9 @@ export type RuleUpdate = {
     enabled?: boolean;
     direction?: 'inbound' | 'outbound';
     action?: 'allow' | 'block';
-    program?: string | null;
-    service?: string | null;
-    protocol?: string;
+    protocol?: 'tcp' | 'udp';
     localPorts?: Array<string>;
     remotePorts?: Array<string>;
-    icmpTypes?: Array<string>;
     localAddressMode?: 'any' | 'specific';
     remoteAddressMode?: 'any' | 'specific';
     profiles?: Array<'domain' | 'private' | 'public'>;
@@ -170,7 +161,7 @@ export type RuleAddress = {
     ruleDisplayName: string | null;
     side: 'local' | 'remote';
     address: string;
-    kind: 'ip' | 'subnet' | 'range' | 'keyword';
+    kind: 'ip' | 'subnet' | 'range';
     createdBy: UserRef | null;
     createdOn: string;
     updatedBy: UserRef | null;
@@ -182,7 +173,7 @@ export type RuleAddressCreate = {
     ruleId: string;
     side?: 'local' | 'remote';
     /**
-     * An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0), a range (10.0.0.1-10.0.0.50) or a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet, ...)
+     * An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0) or a range (10.0.0.1-10.0.0.50)
      */
     address: string;
 };
@@ -190,7 +181,7 @@ export type RuleAddressCreate = {
 export type RuleAddressUpdate = {
     side?: 'local' | 'remote';
     /**
-     * An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0), a range (10.0.0.1-10.0.0.50) or a keyword (LocalSubnet, DNS, DHCP, WINS, DefaultGateway, Internet, Intranet, ...)
+     * An IP (203.0.113.10), a subnet (198.51.100.0/24 or /255.255.255.0) or a range (10.0.0.1-10.0.0.50)
      */
     address?: string;
 };
@@ -517,6 +508,10 @@ export type ListRuleAddressesData = {
          * Comma-separated fields, prefix with "-" for descending. Allowed: address, side, createdOn
          */
         sort?: string;
+        /**
+         * Part of the address
+         */
+        search?: string;
         ruleId?: string;
         side?: 'local' | 'remote';
         /**
